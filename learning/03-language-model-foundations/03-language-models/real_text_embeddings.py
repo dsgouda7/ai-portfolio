@@ -16,7 +16,9 @@ from matplotlib.animation import FuncAnimation
 from matplotlib.patches import FancyBboxPatch
 from torch import nn
 
-from language_data import CAT_WORDS, CBOWDataLoader, SkipGramDataLoader, WindowDataLoader
+from torch.utils.data import DataLoader, TensorDataset
+
+from language_data import CAT_WORDS, CBOWDataset, SkipGramDataset
 from language_validation import ModelValidator
 
 DATASET = "roneneldan/TinyStories"
@@ -167,9 +169,11 @@ def load_real_text(stories=STORY_BUDGET, train_windows=40_000, valid_windows=4_0
 def objective_pairs(windows, objective, bos_id):
     """Choose the question and answer for this objective, not how they are batched."""
     if objective == "CBOW":
-        return CBOWDataLoader(windows).prepare_data()
+        pairs = CBOWDataset(windows)
+        return pairs.inputs, pairs.targets
     if objective == "Skip-gram":
-        return SkipGramDataLoader(windows).prepare_data()
+        pairs = SkipGramDataset(windows)
+        return pairs.inputs, pairs.targets
     if objective == "Encoder-decoder":
         # Legacy five-word callers still work; the lab supplies separate six-word windows.
         if windows.ndim != 2 or windows.shape[1] not in (5, 6) or len(windows) == 0:
@@ -229,7 +233,10 @@ def train_comparison(corpus, cbow_class, skipgram_class, sequence_class, epochs=
             valid_windows = corpus.get("encoder_valid", corpus["valid"]) if objective == "Encoder-decoder" else corpus["valid"]
             train_x, train_y = objective_pairs(train_windows, objective, vocabulary)
             valid_x, valid_y = objective_pairs(valid_windows, objective, vocabulary)
-            loader = WindowDataLoader.batch_tensors(train_x, train_y, batch_size=256, seed=seed)
+            loader = DataLoader(
+                TensorDataset(train_x, train_y), batch_size=256, shuffle=True,
+                generator=torch.Generator().manual_seed(seed),
+            )
             if verbose:
                 print(f"\n{objective} data: {len(train_x):,} training pairs; "
                       f"inputs {tuple(train_x.shape)}, answers {tuple(train_y.shape)}; "

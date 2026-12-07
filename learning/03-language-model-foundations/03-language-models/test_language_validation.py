@@ -14,7 +14,7 @@ from language_model import EncoderDecoderLM, TrainableLanguageModel
 from language_validation import (
     CBOWValidator, EncoderDecoderValidator, ModelValidator, SkipGramValidator,
     ModelProbeRecorder, report_probe, word_probe,
-    EncoderDecoderProbeRecorder, compare_source_order, greedy_decode,
+    EncoderDecoderEpochMonitor, EncoderDecoderProbeRecorder, compare_source_order, greedy_decode,
 )
 from real_text_embeddings import prepare_validation_windows
 
@@ -27,6 +27,9 @@ class FixedWordModel(TrainableLanguageModel):
 
     def forward(self, input_ids, target_ids=None):
         return self.scores.expand(len(input_ids), -1)
+
+    def training_loss(self, input_ids, target_ids, loss_function):
+        return loss_function(self(input_ids), target_ids)
 
 
 class FixedSequenceModel(FixedWordModel):
@@ -183,6 +186,9 @@ class RecordedWordModel(TrainableLanguageModel):
     def forward(self, input_ids, target_ids=None):
         return self.head(self.embedding(input_ids).mean(dim=1))
 
+    def training_loss(self, input_ids, target_ids, loss_function):
+        return loss_function(self(input_ids), target_ids)
+
 
 class BeforeAfterRecordingTests(unittest.TestCase):
     def test_snapshots_are_fixed_read_only_and_measure_actual_row_changes(self):
@@ -281,7 +287,11 @@ class SequenceInspectionTests(unittest.TestCase):
         recorder = EncoderDecoderProbeRecorder(self.model, self.sources, self.targets, self.words)
         with redirect_stdout(StringIO()):
             before = recorder.record_before()
-            recorder.record_epoch(1, 3.0)
+            monitor = EncoderDecoderEpochMonitor(
+                self.model, self.sources, self.targets, self.words, before.embeddings,
+            )
+            monitor.record_before()
+            monitor.record_epoch(1, 3.0)
         with torch.no_grad():
             self.model.embedding.weight[3].add_(0.2)
         recorder.record_after()
@@ -296,7 +306,7 @@ class SequenceInspectionTests(unittest.TestCase):
                 before.embeddings[left][None], before.embeddings[right][None],
             ).item()
             self.assertAlmostEqual(measured[0], expected_before)
-        self.assertEqual([row["epoch"] for row in recorder.history], [0, 1])
+        self.assertEqual([row["epoch"] for row in monitor.history], [0, 1])
         self.assertIn("excluding stop", output.getvalue())
 
 

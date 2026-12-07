@@ -210,7 +210,8 @@ def routing_capture(namespace, fingerprint):
     with torch.random.fork_rng(devices=[]):
         torch.manual_seed(namespace["SEED"])
         untrained = namespace["CBOW"](namespace["vocabulary_size"], namespace["EMBEDDING_WIDTH"])
-    contexts, targets = namespace["CBOWDataLoader"](namespace["cat_window_ids"]).prepare_data()
+    cat_pairs = namespace["CBOWDataset"](namespace["cat_window_ids"])
+    contexts, targets = cat_pairs.inputs, cat_pairs.targets
     words = namespace["itos"]
     trace = record_embedding_routing(untrained, contexts[-1:], targets[-1:])
     image_dir = HERE / "images"

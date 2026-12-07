@@ -582,6 +582,20 @@ class ReaderWriterTrainingModel(TrainableLanguageModel):
         logits, _ = self.reader_writer(source_ids, target_ids=target_ids, teacher=True)
         return logits
 
+    def training_loss(self, input_ids, target_ids, loss_function):
+        # Guesses: [B, T, V], one row of word scores per writing step.
+        scores = self(input_ids, target_ids)
+        # Answers: [B, T], the correct word for each of those steps.
+        answers = target_ids
+        # The loss function grades a flat list of guesses, one row each, so lay the
+        # B x T grid out row by row: [B, T, V] -> [B*T, V] and [B, T] -> [B*T].
+        # Only the indexing changes: row b*T + t is batch item b, step t.
+        batch, steps, vocabulary = scores.shape
+        return loss_function(
+            scores.reshape(batch * steps, vocabulary),
+            answers.reshape(batch * steps),
+        )
+
 
 adapter = ReaderWriterTrainingModel(deepcopy(models[False]))
 adapter_source = train[len(CAT_WORDS)][:8]

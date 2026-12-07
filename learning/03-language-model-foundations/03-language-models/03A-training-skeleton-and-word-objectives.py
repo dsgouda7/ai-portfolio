@@ -122,84 +122,62 @@ print(f"{len(probe_windows)} complete {probe_width}-word windows; training width
 
 # %% 2.3 - Deliver matching inputs and answers
 from abc import ABC, abstractmethod
-from torch.utils.data import DataLoader, TensorDataset
+from torch.utils.data import DataLoader, Dataset, TensorDataset
 
-class WindowDataLoader(ABC):
-    # Inherits ABC to require pairing hooks while owning window checks and seeded batching.
-    """Split windows once; subclasses choose which words are inputs and answers."""
 
-    @staticmethod
-    def validate_window_ids(window_ids: torch.Tensor) -> None:
-        if not isinstance(window_ids, torch.Tensor):
-            raise TypeError("Word windows must be a tensor of IDs.")
-        if window_ids.ndim != 2 or window_ids.shape[1] < 3 or window_ids.shape[1] % 2 == 0:
-            raise ValueError("Word windows must have an odd width of at least three.")
-        if window_ids.dtype != torch.long:
-            raise TypeError("Word windows must use torch.long IDs.")
-        if len(window_ids) == 0 or bool((window_ids < 0).any()):
-            raise ValueError("Word windows must be nonempty and contain nonnegative IDs.")
+def validate_window_ids(window_ids: torch.Tensor) -> None:
+    # Check the windows once, before cutting them into questions and answers.
+    if not isinstance(window_ids, torch.Tensor):
+        raise TypeError("Word windows must be a tensor of IDs.")
+    if window_ids.ndim != 2 or window_ids.shape[1] < 3 or window_ids.shape[1] % 2 == 0:
+        raise ValueError("Word windows must have an odd width of at least three.")
+    if window_ids.dtype != torch.long:
+        raise TypeError("Word windows must use torch.long IDs.")
+    if len(window_ids) == 0 or bool((window_ids < 0).any()):
+        raise ValueError("Word windows must be nonempty and contain nonnegative IDs.")
 
-    @staticmethod
-    def batch_tensors(
-        input_ids: torch.Tensor,
-        target_ids: torch.Tensor,
-        batch_size: int = 512,
-        *,
-        seed: int = 17,
-    ) -> DataLoader:
-        if not isinstance(input_ids, torch.Tensor) or not isinstance(target_ids, torch.Tensor):
-            raise TypeError("Inputs and targets must be tensors of word IDs.")
-        if input_ids.ndim < 1 or target_ids.ndim < 1:
-            raise ValueError("Inputs and targets need an example dimension.")
-        if len(input_ids) != len(target_ids) or len(input_ids) == 0:
-            raise ValueError("Inputs and targets must contain the same nonzero number of examples.")
-        if input_ids.dtype != torch.long or target_ids.dtype != torch.long:
-            raise TypeError("Word inputs and targets must use torch.long IDs.")
-        return DataLoader(
-            TensorDataset(input_ids, target_ids),
-            batch_size=batch_size,
-            shuffle=True,
-            generator=torch.Generator().manual_seed(seed),
-        )
 
-    def __init__(self, window_ids: torch.Tensor, *, batch_size: int = 512, seed: int = 17):
-        self.validate_window_ids(window_ids)
-        self.batch_size = batch_size
-        self.seed = seed
+class WindowDataset(Dataset, ABC):
+    # A PyTorch Dataset: DataLoader only needs len(dataset) and dataset[i].
+    # The base splits every window into its center word and its neighbours;
+    # each subclass decides which of those are inputs and which are answers.
+    """Turn word windows into aligned (input, answer) pairs."""
+
+    def __init__(self, window_ids: torch.Tensor):
+        validate_window_ids(window_ids)
         center = window_ids.shape[1] // 2
-        self.center_ids = window_ids[:, center]
+        self.center_ids = window_ids[:, center]                     # [N]
         self.neighbour_ids = torch.cat(
             [window_ids[:, :center], window_ids[:, center + 1:]], dim=1,
-        )
-        self._examples = self._prepare_examples(self.center_ids, self.neighbour_ids)
+        )                                                           # [N, width - 1]
+        # Every question and its answer, built once, one row per example.
+        self.inputs, self.targets = self.make_pairs(self.center_ids, self.neighbour_ids)
 
-    @staticmethod
     @abstractmethod
-    def _prepare_examples(
-        center_ids: torch.Tensor, neighbour_ids: torch.Tensor,
-    ) -> tuple[torch.Tensor, torch.Tensor]:
-        raise NotImplementedError("A word objective must define its input/target pairs.")
+    def make_pairs(self, center_ids: torch.Tensor, neighbour_ids: torch.Tensor):
+        # Return (inputs, targets), one row per training example.
+        raise NotImplementedError("A word objective must define its input/answer pairs.")
 
-    def prepare_data(self) -> tuple[torch.Tensor, torch.Tensor]:
-        return self._examples
+    def __len__(self):
+        return len(self.targets)
 
-    def make_dataloader(self) -> DataLoader:
-        return self.batch_tensors(
-            *self.prepare_data(), batch_size=self.batch_size, seed=self.seed,
-        )
+    def __getitem__(self, index):
+        return self.inputs[index], self.targets[index]
 
 # %% 2.3 - Remove the center answer from the clues
-class CBOWDataLoader(WindowDataLoader):
-    # Inherits shared checks and batching; uses neighbours as inputs and the center as the answer.
-    @staticmethod
-    def _prepare_examples(
-        center_ids: torch.Tensor, neighbour_ids: torch.Tensor,
-    ) -> tuple[torch.Tensor, torch.Tensor]:
+class CBOWDataset(WindowDataset):
+    # Neighbours are the inputs; the hidden center word is the answer.
+    def make_pairs(self, center_ids, neighbour_ids):
         return neighbour_ids, center_ids
 
-cbow_data = CBOWDataLoader(window_ids, seed=SEED)
-cbow_contexts, cbow_targets = cbow_data.prepare_data()
-cbow_dataloader = cbow_data.make_dataloader()
+cbow_data = CBOWDataset(window_ids)
+# Every question at once: [N, 4] clue IDs and [N] answers.
+cbow_contexts, cbow_targets = cbow_data.inputs, cbow_data.targets
+# DataLoader serves shuffled batches of 512 (clues, answer) pairs;
+# the seeded generator makes the shuffle the same on every run.
+cbow_dataloader = DataLoader(
+    cbow_data, batch_size=512, shuffle=True, generator=torch.Generator().manual_seed(SEED),
+)
 cbow_batch_contexts, cbow_batch_targets = next(iter(cbow_dataloader))
 
 print("CBOW: neighbours -> middle word")
@@ -220,15 +198,13 @@ validation_windows = prepare_validation_windows(
 )
 
 # %% 3 - Define the shared training contract
-from collections.abc import Callable
-from dataclasses import dataclass
 from torch.optim import Optimizer
 
-@dataclass
 class TrainingRun:
     # A plain result record keeps measured losses and time separate from the model's weights.
-    losses: list[float]
-    seconds: float
+    def __init__(self, losses, seconds):
+        self.losses = losses
+        self.seconds = seconds
 
 
 class TrainableLanguageModel(nn.Module, ABC):
@@ -240,35 +216,16 @@ class TrainableLanguageModel(nn.Module, ABC):
         raise NotImplementedError("A language model must define its prediction route.")
 
     def targets_for_loss(self, target_ids):
-        # Which answers should the guesses be marked against?
-        # CBOW and Skip-gram: the loader's answers already line up one-to-one
-        # with the guesses, so hand them back unchanged.
-        # A subclass overrides this when guesses and answers are offset
-        # (the encoder-decoder drops its <bos> start marker).
+        # Which answers do the guesses line up with? Usually the answers exactly as
+        # given. The encoder-decoder overrides this to drop its <bos> start marker.
+        # Validation also calls this, to know what each guess is checked against.
         return target_ids
 
+    @abstractmethod
     def training_loss(self, input_ids, target_ids, loss_function):
-        # 1. Make the guesses. self(...) runs the subclass's forward().
-        #    target_ids rides along because the encoder-decoder needs it for
-        #    teacher forcing; CBOW and Skip-gram simply ignore it.
-        #      CBOW / Skip-gram scores: [B, V]     one guess per lesson
-        #      Encoder-decoder scores:  [B, T, V]  one guess per output step
-        logits = self(input_ids, target_ids)
-
-        # 2. Pick the answers those guesses should be checked against.
-        expected_ids = self.targets_for_loss(target_ids)
-
-        # 3. Calculate the flat versions of logits and targets for the loss function.
-        # logits.reshape(-1, logits.shape[-1]) flattens the batch and time dimensions
-        # into one dimension, keeping the vocabulary dimension intact. This is needed
-        # for the loss function which expects [N, V] for logits and [N] for targets.
-        # for example, if logits is [2, 3, 5] (B=2, T=3, V=5), flat_logits
-        # will be [6, 5] and flat_targets will be [6]
-        flat_logits = logits.reshape(-1, logits.shape[-1])
-        flat_targets = expected_ids.reshape(-1)
-
-        # 4. One number: on average, how surprised was the model by the right answers?
-        return loss_function(flat_logits, flat_targets)
+        # Each model grades its own guesses. Guesses come in different shapes
+        # (one per question, or one per writing step), so each model knows best.
+        raise NotImplementedError("A language model must define how its guesses are graded.")
 
     def configure_loss_function(self) -> nn.Module:
         return nn.CrossEntropyLoss()
@@ -281,8 +238,7 @@ class TrainableLanguageModel(nn.Module, ABC):
         dataloader: DataLoader,
         epochs: int,
         learning_rate: float = 0.008,
-        *,
-        on_epoch_end: Callable[[int, float], None] | None = None,
+        on_epoch_end=None,
     ) -> TrainingRun:
         if epochs < 1:
             raise ValueError("Training requires at least one epoch.")
@@ -296,7 +252,7 @@ class TrainableLanguageModel(nn.Module, ABC):
 
     def fit_language_model(
         self, dataloader, loss_function, optimizer, epochs,
-        *, on_epoch_end: Callable[[int, float], None] | None = None,
+        on_epoch_end=None,
     ) -> list[float]:
         if epochs < 1:
             raise ValueError("Training requires at least one epoch.")
@@ -360,6 +316,11 @@ class WordEmbeddingLanguageModel(TrainableLanguageModel):
         hidden_features = self.activation(self.hidden(features))
         return self.output(hidden_features)
 
+    def training_loss(self, input_ids, target_ids, loss_function):
+        # One guess per question: scores [B, V] already line up with answers [B].
+        scores = self(input_ids)
+        return loss_function(scores, target_ids)
+
 # %% 3 - Create one embedding table inside CBOW
 
 EMBEDDING_WIDTH = 32
@@ -389,7 +350,7 @@ print("Vocabulary logits:", tuple(untrained_logits.shape))
 from language_validation import ModelProbeRecorder, word_probe
 
 # %% 3.1 - Before training: inspect two familiar questions
-cat_contexts, _ = CBOWDataLoader(cat_window_ids).prepare_data()
+cat_contexts = CBOWDataset(cat_window_ids).inputs
 cbow_recorder = ModelProbeRecorder(
     model, cat_contexts, words=itos, expected_words=("sat", "on"), name="CBOW",
 )
@@ -405,34 +366,21 @@ from language_validation import CBOWValidator
 cbow_validator = CBOWValidator(validation_windows, words=itos)
 
 # %% 3.3 - Train this CBOW now and watch each epoch
-validation_loss_before = cbow_validator.record_before(model).loss
-cbow_learning_history = [{
-    "epoch": 0, "train_loss": None, "heldout_loss": validation_loss_before,
-    "on_probability": cbow_before["on"]["probability"],
-    "on_rank": cbow_before["on"]["rank"], "cat_row_shift": 0.0,
-}]
-print("CBOW epoch | practice loss | reserved loss | P(on) | on rank | cat row change")
-print(f"0 | not trained | {validation_loss_before:.4f} | "
-      f"{cbow_before['on']['probability']:.3%} | {cbow_before['on']['rank']} | 0")
+from language_validation import CBOWEpochMonitor
 
+# The monitor only WATCHES training. We give it the model, the reserved-story
+# validator, one familiar question (cat sat ___ the mat), the vocabulary and the
+# word table before training. After each epoch it prints one row:
+# practice loss | reserved loss | chance of "on" and its rank | how far cat's row moved.
+cbow_monitor = CBOWEpochMonitor(
+    model, cbow_validator, cat_contexts[1:2], itos, embedding_before,
+)
+cbow_monitor.record_before(cbow_validator.record_before(model).loss)   # epoch 0 baseline
 
-def record_cbow_epoch(epoch, epoch_loss):
-    with torch.inference_mode():
-        epoch_on = word_probe(model(cat_contexts[1:2])[0], "on", words=itos)
-        cat_row_shift = (
-            model.embedding.weight[stoi["cat"]] - embedding_before[stoi["cat"]]
-        ).norm().item()
-    epoch_heldout = cbow_validator.evaluate(model).loss
-    cbow_learning_history.append({
-        "epoch": epoch, "train_loss": epoch_loss, "heldout_loss": epoch_heldout,
-        "on_probability": epoch_on["probability"], "on_rank": epoch_on["rank"],
-        "cat_row_shift": cat_row_shift,
-    })
-    print(f"{epoch} | {epoch_loss:.4f} | {epoch_heldout:.4f} | "
-          f"{epoch_on['probability']:.3%} | {epoch_on['rank']} | {cat_row_shift:.4f}")
-
-
-cbow_run = model.train_model(cbow_dataloader, epochs=10, on_epoch_end=record_cbow_epoch)
+# train_model runs the real loop for 10 epochs: guess -> loss -> backward -> optimizer step.
+# After each epoch it calls on_epoch_end(epoch, epoch_loss); we hand it the monitor's method.
+cbow_run = model.train_model(cbow_dataloader, epochs=10, on_epoch_end=cbow_monitor.record_epoch)
+cbow_learning_history = cbow_monitor.history
 losses = cbow_run.losses
 cbow_seconds = cbow_run.seconds
 
@@ -474,66 +422,57 @@ for word in ["cat", "dog", "mat", "sat"]:
     print(f"{word:>12} -> {most_similar(word)}")
 
 # %% 4.1 - Build center-to-neighbour pairs
-class SkipGramDataLoader(WindowDataLoader):
-    # Inherits shared checks and batching; expands each center into its neighbour-training pairs.
-    @staticmethod
-    def _prepare_examples(
-        center_ids: torch.Tensor, neighbour_ids: torch.Tensor,
-    ) -> tuple[torch.Tensor, torch.Tensor]:
+class SkipGramDataset(WindowDataset):
+    # The center is the input; each neighbour becomes its own answer.
+    def make_pairs(self, center_ids, neighbour_ids):
         # Flatten neighbours row by row; repeat each center beside its own answers.
         # [30] and [10, 20, 40, 50] become four aligned center/answer pairs.
         inputs = center_ids.repeat_interleave(neighbour_ids.shape[1])
         return inputs, neighbour_ids.flatten()
 
 
-skipgram_data = SkipGramDataLoader(window_ids, seed=SEED)
-skipgram_inputs, skipgram_targets = skipgram_data.prepare_data()
-skipgram_dataloader = skipgram_data.make_dataloader()
+# Same windows as CBOW; only the pairing hook above is new.
+skipgram_data = SkipGramDataset(window_ids)
+skipgram_inputs, skipgram_targets = skipgram_data.inputs, skipgram_data.targets
+skipgram_dataloader = DataLoader(
+    skipgram_data, batch_size=512, shuffle=True, generator=torch.Generator().manual_seed(SEED),
+)
+print(f"{len(window_ids)} windows -> {len(skipgram_data)} center/neighbour pairs")
 
-# Let's pick the last 5 centers to trace their transformation
-num_centers_to_show = 5
-print(f"--- BEFORE repeat_interleave (Last {num_centers_to_show} centers) ---")
-print("Centers:", skipgram_data.center_ids[-num_centers_to_show:].tolist())
-
-# Since we looked at 5 centers and each repeats 4 times,
-# the transformed inputs for those same 5 centers will be the last 20 items (5 * 4 = 20)
-num_inputs_to_show = num_centers_to_show * skipgram_data.neighbour_ids.shape[1]
-print(f"\n--- AFTER repeat_interleave (Corresponding {num_inputs_to_show} inputs) ---")
-print("Inputs (notice each center repeated 4 times):", skipgram_inputs[-num_inputs_to_show:].tolist())
-
-# Print those exact same last 20 inputs and their targets side by side
-print(f"\n{'Input (Center)':<16} | {'Target (Context)'}")
-print("-" * 35)
-for inp, tgt in zip(skipgram_inputs[-num_inputs_to_show:].tolist(), skipgram_targets[-num_inputs_to_show:].tolist()):
-    print(f"{inp:<16} | {tgt}")
+# Reuse the same class on the familiar "on" window to see its pairs as words.
+on_window_pairs = SkipGramDataset(cat_window_ids[1:2])
+for center, neighbour in zip(on_window_pairs.inputs.tolist(), on_window_pairs.targets.tolist()):
+    print(f"  {itos[center]} -> {itos[neighbour]}")
 
 # %% 4.2 - Train and inspect Skip-gram
+from language_validation import SkipGramEpochMonitor, SkipGramValidator
+
+
 class SkipGram(WordEmbeddingLanguageModel):
     # Inherits the shared word-model route; keeps its single center row unchanged.
     def combine_embeddings(self, token_vectors):
         # [B, D] stays [B, D]: one center supplies one row, so there is no average.
         return token_vectors
 
-# same training setup as CBOW
+
+# Same recipe as CBOW: a fresh seeded model, a validator for reserved stories,
+# and a monitor that only WATCHES (practice loss, reserved loss, top 4 near "on").
 torch.manual_seed(SEED)
 skipgram_model = SkipGram(vocabulary_size, EMBEDDING_WIDTH)
-from language_validation import SkipGramValidator
 skipgram_validator = SkipGramValidator(validation_windows, words=itos)
-skipgram_validator.record_before(skipgram_model)
-# each error is treated as given a word, making the neighbors more likely to be predicted
-# The instructional window supplies on -> cat / sat / the / mat.
-# during inference we simply pick the top 4 most likely words given a single center word
-skipgram_run = skipgram_model.train_model(skipgram_dataloader, epochs=4)
+skipgram_monitor = SkipGramEpochMonitor(skipgram_model, skipgram_validator, "on", itos)
+skipgram_monitor.record_before(skipgram_validator.record_before(skipgram_model).loss)
+
+skipgram_run = skipgram_model.train_model(
+    skipgram_dataloader, epochs=4, on_epoch_end=skipgram_monitor.record_epoch,
+)
 skipgram_losses = skipgram_run.losses
 skipgram_seconds = skipgram_run.seconds
 
-with torch.inference_mode():
-    neighbour_logits = skipgram_model(torch.tensor([stoi["on"]]))
-    predicted_ids = neighbour_logits.topk(4, dim=1).indices[0]
-
+# The monitor already asked "which 4 words appear near 'on'?" after the last epoch.
 print(f"Skip-gram loss: {skipgram_losses[0]:.4f} -> {skipgram_losses[-1]:.4f}; "
       f"{skipgram_seconds:.1f}s (4 epochs)")
-print("on ->", [itos[index] for index in predicted_ids.tolist()])
+print("on ->", skipgram_monitor.history[-1]["neighbours"])
 
 # %% 4.2 - Compare Skip-gram validation before and after this run
 skipgram_validation_comparison = skipgram_validator.compare_after(
@@ -560,10 +499,10 @@ display(HTML(_saved_replay_path.read_text(encoding="utf-8")))
 
 # %% 5.1 - Prepare source words and continuation answers
 def prepare_sequence_data(
-    window_ids: torch.Tensor, bos_id: int, eos_id: int, *, source_width: int | None = None,
+    window_ids: torch.Tensor, bos_id: int, eos_id: int, source_width: int | None = None,
 ) -> tuple[torch.Tensor, torch.Tensor]:
     if source_width is None:
-        WindowDataLoader.validate_window_ids(window_ids)
+        validate_window_ids(window_ids)
         source_width = window_ids.shape[1] // 2 + 1
     else:
         if not isinstance(window_ids, torch.Tensor):
@@ -600,7 +539,12 @@ source_sequences, sequence_targets = prepare_sequence_data(
 sequence_validation_windows = prepare_validation_windows(
     stoi, INTRO_STORIES, reserved_stories=VALIDATION_STORIES, window_width=6,
 )
-sequence_dataloader = WindowDataLoader.batch_tensors(source_sequences, sequence_targets, seed=SEED)
+# The reader/writer's pairs already exist as two tensors, so PyTorch's own
+# TensorDataset is enough here; no Dataset subclass is needed.
+sequence_dataloader = DataLoader(
+    TensorDataset(source_sequences, sequence_targets),
+    batch_size=512, shuffle=True, generator=torch.Generator().manual_seed(SEED),
+)
 
 print("Source shape:", tuple(source_sequences.shape))
 print("Target shape:", tuple(sequence_targets.shape))
@@ -667,6 +611,20 @@ class EncoderDecoderLM(TrainableLanguageModel):
         # [B, 5] -> [B, 4]: drop <bos> to align each score with the NEXT token.
         return target_ids[:, 1:]
 
+    def training_loss(self, input_ids, target_ids, loss_function):
+        # Guesses: [B, T, V], one row of word scores per writing step.
+        scores = self(input_ids, target_ids)
+        # Answers: [B, T], the correct word for each of those steps.
+        answers = self.targets_for_loss(target_ids)
+        # The loss function grades a flat list of guesses, one row each, so lay the
+        # B x T grid out row by row: [B, T, V] -> [B*T, V] and [B, T] -> [B*T].
+        # Only the indexing changes: row b*T + t is batch item b, step t.
+        batch, steps, vocabulary = scores.shape
+        return loss_function(
+            scores.reshape(batch * steps, vocabulary),
+            answers.reshape(batch * steps),
+        )
+
 # %% 5.3 - Check the input-row teaching route on model copies
 torch.manual_seed(SEED)
 sequence_model = EncoderDecoderLM(
@@ -680,7 +638,9 @@ embedding_feedback = compare_feedback_routes(
 )
 
 # %% 5.4 - Train the reader/writer; keep reporting separate
-from language_validation import EncoderDecoderProbeRecorder, EncoderDecoderValidator
+from language_validation import (
+    EncoderDecoderEpochMonitor, EncoderDecoderProbeRecorder, EncoderDecoderValidator,
+)
 sequence_validator = EncoderDecoderValidator(
     sequence_validation_windows, words=sequence_itos, source_width=3,
 )
@@ -691,17 +651,22 @@ sequence_recorder = EncoderDecoderProbeRecorder(
 sequence_before_record = sequence_recorder.record_before()
 sequence_embedding_before = sequence_before_record.embeddings
 
+# The monitor only WATCHES training: after each epoch it prints the practice loss,
+# the chance that the first written word is "on", and how far the word table moved.
+sequence_monitor = EncoderDecoderEpochMonitor(
+    sequence_model, cat_sources, cat_answers, sequence_itos, sequence_embedding_before,
+)
+sequence_monitor.record_before()
 
-def record_sequence_epoch(epoch, epoch_loss):
-    sequence_recorder.record_epoch(epoch, epoch_loss)
 
-
+# train_model runs the real loop for 6 epochs. After each epoch it calls
+# on_epoch_end(epoch, epoch_loss); we hand it the monitor's method.
 sequence_run = sequence_model.train_model(
-    sequence_dataloader, epochs=6, on_epoch_end=record_sequence_epoch,
+    sequence_dataloader, epochs=6, on_epoch_end=sequence_monitor.record_epoch,
 )
 sequence_losses = sequence_run.losses
 sequence_seconds = sequence_run.seconds
-sequence_learning_history = sequence_recorder.history
+sequence_learning_history = sequence_monitor.history
 sequence_after_record = sequence_recorder.record_after()
 sequence_embedding_after = sequence_after_record.after.embeddings
 sequence_embedding_shifts = sequence_after_record.row_changes

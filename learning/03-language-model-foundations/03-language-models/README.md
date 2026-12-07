@@ -82,8 +82,8 @@ compare a one-memory writer with one that looks back, and test both on unseen in
 
 ## Shared code
 
-Turns word windows into input/answer pairs for each word-prediction task and
-batches them with a fixed random seed.
+PyTorch `Dataset` classes that turn word windows into input/answer pairs for each
+word-prediction task.
 [language_data.py](language_data.py)
 
 The common model and training loop: word lookup, scoring and the
@@ -130,7 +130,7 @@ Run all of them with `.\.venv\Scripts\python.exe -m unittest discover -p "test_*
 Word windows, task pairs, the CBOW lesson's training and its saved visuals.
 [test_real_text_embeddings.py](test_real_text_embeddings.py)
 
-Data loaders, model base classes and the training-step order.
+Datasets, model base classes and the training-step order.
 [test_language_contracts.py](test_language_contracts.py)
 
 Held-out checking counts, answer alignment and untouched model state.

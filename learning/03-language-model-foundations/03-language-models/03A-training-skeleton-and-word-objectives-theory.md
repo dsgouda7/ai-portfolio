@@ -96,9 +96,9 @@ The refreshed run counts **149,571 tokens**, **13,765 sentence documents** inclu
 the appended probe, **1,201 vocabulary rows**, and **94,511 five-word windows**.
 The probe is part of training, not held-out evidence; mat occurs only once here.
 
-The CBOW and Skip-gram data classes own different pairing rules, while their
-loader base owns validation and batching. Each returns input IDs and answer IDs
-in matching order. The batcher does not decide what a word is supposed to predict.
+The CBOW and Skip-gram dataset classes own different pairing rules, while their
+shared base checks and splits the windows. Each returns input IDs and answer IDs
+in matching order; PyTorch's `DataLoader` only shuffles and batches them.
 
 Reserve the next **200 stories**, absent from training. Keep the training vocabulary
 fixed and evaluate at most **2,048** sentence-local windows before and after the
@@ -109,7 +109,7 @@ loss **7.1424 to 3.9669**, with **28.0%** reserved answer accuracy. The familiar
 on share changes **0.105% to 70.796%**, rank **155 to 1**. The other canonical
 center, sat, still ranks **90**. A successful familiar gap is not universal success.
 
-The core loader and model helpers are defined in the notebook, not hidden behind
+The core dataset and model helpers are defined in the notebook, not hidden behind
 imports. Validation is a separate module: record a baseline before training and
 recheck the same reserved questions afterwards. CBOW checks center words,
 Skip-gram checks individual neighbours, and the reader/writer checks next tokens.
@@ -154,7 +154,7 @@ for familiar words and confirm their input IDs stayed fixed. These observations,
 alongside reserved-story loss, show what changed and whether prediction transferred.
 Neighbour inspection asks a different question about what the representation now supports.
 The Python recorder owns those before/after snapshots and reports; short notebook
-calls display the evidence. The per-epoch callback remains beside the training run.
+calls display the evidence. A small monitor prints progress after each epoch without changing the model.
 
 This learning already happens in notebook **3.3**, not only in the final comparison.
 Its epoch table starts at untrained epoch zero and follows the same CBOW for ten

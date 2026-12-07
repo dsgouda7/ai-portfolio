@@ -7,7 +7,7 @@ from typing import Protocol, TypedDict
 import torch
 from torch import nn
 
-from language_data import CBOWDataLoader, SkipGramDataLoader, prepare_sequence_data
+from language_data import CBOWDataset, SkipGramDataset, prepare_sequence_data
 
 
 class WordProbeResult(TypedDict):
@@ -176,6 +176,123 @@ class ModelProbeRecorder:
                      if include_row_change else ""))
 
 
+class CBOWEpochMonitor:
+    # Watches CBOW training and prints one progress row per epoch.
+    # It only READS the model; it never changes any weights.
+    def __init__(self, model, validator, probe_contexts, words, embedding_before,
+                 answer="on", watched_word="cat"):
+        self.model = model                        # the CBOW being trained
+        self.validator = validator                # scores the reserved stories
+        self.probe_contexts = probe_contexts      # one familiar question, e.g. cat sat ___ the mat
+        self.words = list(words)                  # vocabulary, so IDs can be named
+        self.embedding_before = embedding_before  # the word table before training
+        self.answer = answer                      # the word the probe question should predict
+        self.watched_word = watched_word          # the word row whose movement we track
+        self.history = []                         # one dictionary per epoch, starting at epoch 0
+
+    def _probe_and_shift(self):
+        # How likely is the answer right now, and how far has the watched row moved?
+        with torch.inference_mode():
+            scores = self.model(self.probe_contexts)[0]
+            probe = word_probe(scores, self.answer, self.words)
+            row = self.words.index(self.watched_word)
+            shift = (self.model.embedding.weight[row] - self.embedding_before[row]).norm().item()
+        return probe, shift
+
+    def record_before(self, validation_loss):
+        # Epoch 0: the untrained baseline. validation_loss comes from the validator.
+        probe, _ = self._probe_and_shift()
+        self.history = [{
+            "epoch": 0, "train_loss": None, "heldout_loss": validation_loss,
+            "on_probability": probe["probability"], "on_rank": probe["rank"], "cat_row_shift": 0.0,
+        }]
+        print(f"CBOW epoch | practice loss | reserved loss | P({self.answer}) | "
+              f"{self.answer} rank | {self.watched_word} row change")
+        print(f"0 | not trained | {validation_loss:.4f} | "
+              f"{probe['probability']:.3%} | {probe['rank']} | 0")
+
+    def record_epoch(self, epoch, epoch_loss):
+        # train_model calls this after every epoch with the epoch number and its average loss.
+        probe, shift = self._probe_and_shift()
+        heldout_loss = self.validator.evaluate(self.model).loss
+        self.history.append({
+            "epoch": epoch, "train_loss": epoch_loss, "heldout_loss": heldout_loss,
+            "on_probability": probe["probability"], "on_rank": probe["rank"], "cat_row_shift": shift,
+        })
+        print(f"{epoch} | {epoch_loss:.4f} | {heldout_loss:.4f} | "
+              f"{probe['probability']:.3%} | {probe['rank']} | {shift:.4f}")
+
+
+class SkipGramEpochMonitor:
+    # Watches Skip-gram training and prints one progress row per epoch.
+    # It only READS the model; it never changes any weights.
+    def __init__(self, model, validator, center_word, words, top_k=4):
+        self.model = model              # the Skip-gram being trained
+        self.validator = validator      # scores the reserved stories
+        self.center_word = center_word  # the word whose predicted neighbours we watch, e.g. "on"
+        self.words = list(words)        # vocabulary, so IDs can be named
+        self.top_k = top_k              # how many predicted neighbours to show
+        self.history = []               # one dictionary per epoch, starting at epoch 0
+
+    def _neighbours(self):
+        # Give the model the center word alone and read its top-scoring neighbours.
+        with torch.inference_mode():
+            center_id = torch.tensor([self.words.index(self.center_word)])
+            top_ids = self.model(center_id).topk(self.top_k, dim=1).indices[0]
+        return [self.words[index] for index in top_ids.tolist()]
+
+    def record_before(self, validation_loss):
+        # Epoch 0: the untrained baseline. validation_loss comes from the validator.
+        neighbours = self._neighbours()
+        self.history = [{"epoch": 0, "train_loss": None, "heldout_loss": validation_loss,
+                         "neighbours": neighbours}]
+        print(f"Skip-gram epoch | practice loss | reserved loss | top {self.top_k} after {self.center_word!r}")
+        print(f"0 | not trained | {validation_loss:.4f} | {neighbours}")
+
+    def record_epoch(self, epoch, epoch_loss):
+        # train_model calls this after every epoch with the epoch number and its average loss.
+        neighbours = self._neighbours()
+        heldout_loss = self.validator.evaluate(self.model).loss
+        self.history.append({"epoch": epoch, "train_loss": epoch_loss,
+                             "heldout_loss": heldout_loss, "neighbours": neighbours})
+        print(f"{epoch} | {epoch_loss:.4f} | {heldout_loss:.4f} | {neighbours}")
+
+
+class EncoderDecoderEpochMonitor:
+    # Watches reader/writer training and prints one progress row per epoch.
+    # It only READS the model; it never changes any weights.
+    def __init__(self, model, sources, targets, words, embedding_before):
+        self.model = model                        # the reader/writer being trained
+        self.sources = sources[:1]                # one familiar source, e.g. the cat sat
+        self.targets = targets[:1]                # its answers, starting with <bos>
+        self.words = list(words)                  # vocabulary, so IDs can be named
+        self.embedding_before = embedding_before  # the shared word table before training
+        self.history = []                         # one dictionary per epoch, starting at epoch 0
+
+    def _first_word_and_shift(self):
+        # How likely is "on" as the first written word, and how far has the table moved?
+        with torch.inference_mode():
+            first_scores = self.model(self.sources, self.targets)[0, 0]
+            probe = word_probe(first_scores, "on", self.words)
+            shift = (self.model.embedding.weight - self.embedding_before).norm().item()
+        return probe["probability"], shift
+
+    def record_before(self):
+        # Epoch 0: the untrained baseline.
+        probability, _ = self._first_word_and_shift()
+        self.history = [{"epoch": 0, "train_loss": None, "on_probability": probability,
+                         "embedding_shift": 0.0}]
+        print("Epoch | practice loss | correct first-word share | input-table movement")
+        print(f"0 | not trained | {probability:.3%} | 0")
+
+    def record_epoch(self, epoch, epoch_loss):
+        # train_model calls this after every epoch with the epoch number and its average loss.
+        probability, shift = self._first_word_and_shift()
+        self.history.append({"epoch": epoch, "train_loss": epoch_loss,
+                             "on_probability": probability, "embedding_shift": shift})
+        print(f"{epoch} | {epoch_loss:.4f} | {probability:.3%} | {shift:.4f}")
+
+
 @dataclass(frozen=True)
 class SequenceLearningReadout:
     teacher_accuracy: float
@@ -193,29 +310,6 @@ class EncoderDecoderProbeRecorder(ModelProbeRecorder):
             labels=("Next 'on' after 'the cat sat' + start",
                     "Next 'mat' after 'the cat sat' + correct previous 'the'"),
         )
-        self.history: list[dict[str, float | int | None]] = []
-
-    def record_before(self, *, show: bool = False) -> ModelProbeSnapshot:
-        snapshot = super().record_before(show=show)
-        probability = snapshot.probes["on"]["probability"]
-        self.history = [{
-            "epoch": 0, "train_loss": None, "on_probability": probability, "embedding_shift": 0.0,
-        }]
-        print("Epoch | practice loss | correct first-word share | input-table movement")
-        print(f"0 | not trained | {probability:.3%} | 0")
-        return snapshot
-
-    def record_epoch(self, epoch: int, epoch_loss: float) -> None:
-        if self.before is None or self.target_ids is None:
-            raise RuntimeError("Record the reader/writer's baseline before monitoring epochs.")
-        with torch.inference_mode():
-            probe = word_probe(self.model(self.input_ids[:1], self.target_ids[:1])[0, 0], "on", self.words)
-            shift = (self.model.embedding.weight - self.before.embeddings).norm().item()
-        self.history.append({
-            "epoch": epoch, "train_loss": epoch_loss,
-            "on_probability": probe["probability"], "embedding_shift": shift,
-        })
-        print(f"{epoch} | {epoch_loss:.4f} | {probe['probability']:.3%} | {shift:.4f}")
 
     def report_after_training(
         self, sources: torch.Tensor, targets: torch.Tensor,
@@ -449,8 +543,9 @@ class ModelValidator:
 class CBOWValidator(ModelValidator):
     # Inherits read-only evaluation and reporting; supplies CBOW center-word checking pairs.
     def __init__(self, windows: torch.Tensor, *, words: Sequence[str], batch_size: int = 512):
+        pairs = CBOWDataset(windows)
         super().__init__(
-            *CBOWDataLoader(windows).prepare_data(), words=words, name="CBOW",
+            pairs.inputs, pairs.targets, words=words, name="CBOW",
             description="Four clue words predict one missing center; the answer is not an input.",
             batch_size=batch_size,
         )
@@ -459,8 +554,9 @@ class CBOWValidator(ModelValidator):
 class SkipGramValidator(ModelValidator):
     # Inherits read-only evaluation and reporting; supplies individual neighbour-checking pairs.
     def __init__(self, windows: torch.Tensor, *, words: Sequence[str], batch_size: int = 512):
+        pairs = SkipGramDataset(windows)
         super().__init__(
-            *SkipGramDataLoader(windows).prepare_data(), words=words, name="Skip-gram",
+            pairs.inputs, pairs.targets, words=words, name="Skip-gram",
             description="One center predicts one observed neighbour per pair, not a position.",
             batch_size=batch_size,
         )

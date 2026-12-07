@@ -10,15 +10,17 @@ from pathlib import Path
 import re
 import time
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import matplotlib.pyplot as plt
 import numpy as np
 import torch
 
-from language_data import CBOWDataLoader
-from language_model import TrainableLanguageModel, WordEmbeddingLanguageModel
-from language_validation import CBOWValidator, ModelProbeRecorder, ModelValidator, word_probe
+from language_data import CBOWDataset
+from language_model import SkipGram, TrainableLanguageModel, WordEmbeddingLanguageModel
+from language_validation import (
+    CBOWValidator, ModelProbeRecorder, ModelValidator, SkipGramEpochMonitor, word_probe,
+)
 from real_text_embeddings import (
     animate_embedding_routing,
     draw_embedding_routing,
@@ -429,7 +431,7 @@ class VisibleLearningTests(unittest.TestCase):
             "torch": torch, "nn": torch.nn, "time": time, "math": math, "SEED": 17,
             "itos": words, "stoi": {word: index for index, word in enumerate(words)},
             "vocabulary_size": 7, "EMBEDDING_WIDTH": 4, "windows": windows,
-            "CBOWDataLoader": CBOWDataLoader,
+            "CBOWDataset": CBOWDataset,
             "cat_contexts": windows[:, [0, 1, 3, 4]],
             "cat_contexts_before": windows[:, [0, 1, 3, 4]].clone(),
         }
@@ -474,7 +476,7 @@ class VisibleLearningTests(unittest.TestCase):
                 self.assertIsInstance(call.args[1], torch.nn.CrossEntropyLoss)
                 self.assertIsInstance(call.args[2], torch.optim.Adam)
                 self.assertEqual(call.args[3], 10)
-                self.assertEqual(call.kwargs, {"on_epoch_end": state["record_cbow_epoch"]})
+                self.assertEqual(call.kwargs, {"on_epoch_end": state["cbow_monitor"].record_epoch})
         history = state["cbow_learning_history"]
         self.assertEqual([row["epoch"] for row in history], list(range(11)))
         self.assertIsNone(history[0]["train_loss"])
@@ -515,7 +517,7 @@ class VisibleLearningTests(unittest.TestCase):
                 self.assertIsInstance(call.args[2], torch.nn.CrossEntropyLoss)
                 self.assertIsInstance(call.args[3], torch.optim.Adam)
                 self.assertEqual(call.args[4], 6)
-                self.assertEqual(call.kwargs, {"on_epoch_end": state["record_sequence_epoch"]})
+                self.assertEqual(call.kwargs, {"on_epoch_end": state["sequence_monitor"].record_epoch})
         history = state["sequence_learning_history"]
         self.assertEqual([row["epoch"] for row in history], list(range(7)))
         self.assertGreater(history[-1]["embedding_shift"], 0)
@@ -680,50 +682,49 @@ class CoreLessonTests(unittest.TestCase):
         self.assertIn("def most_similar", self.code["06c-27"])
         self.assertIn("cbow_before", self.code["ch03a-probe-baseline"])
         self.assertIn("cbow_recorder.report_probes()", self.code["06c-21"])
-        self.assertIn("cbow_validator.evaluate(model)", self.code["06c-21"])
+        self.assertIn("CBOWEpochMonitor(", self.code["06c-21"])
         self.assertIn("embedding_row_shifts", self.code["06c-21"])
 
     def test_compact_skipgram_setup_preserves_pairs_without_consuming_a_batch(self):
         windows = torch.tensor([[1, 2, 3, 4, 5], [0, 3, 2, 3, 0]])
         namespace = {
             "torch": torch, "SEED": 17, "CONTEXT_RADIUS": 2, "window_ids": windows,
+            "cat_window_ids": windows, "itos": list("abcdef"),
             "DataLoader": torch.utils.data.DataLoader,
             "TensorDataset": torch.utils.data.TensorDataset,
         }
         exec(compile(self.code["06c-11"], "dataloader", "exec"), namespace)
-        exec(compile(self.code["06c-sg-02"], "skipgram-pairs", "exec"), namespace)
+        with redirect_stdout(StringIO()) as printed:
+            exec(compile(self.code["06c-sg-02"], "skipgram-pairs", "exec"), namespace)
+        self.assertIn("2 windows -> 8 center/neighbour pairs", printed.getvalue())
+        self.assertIn("  c -> a\n  c -> d\n  c -> d\n  c -> a", printed.getvalue())
         self.assertEqual(namespace["skipgram_inputs"].tolist(), [3, 3, 3, 3, 2, 2, 2, 2])
         self.assertEqual(namespace["skipgram_targets"].tolist(), [1, 2, 4, 5, 0, 3, 3, 0])
         loader = namespace["skipgram_dataloader"]
         self.assertEqual(len(loader.dataset), 8)
-        torch.testing.assert_close(loader.dataset.tensors[0], namespace["skipgram_inputs"])
-        torch.testing.assert_close(loader.dataset.tensors[1], namespace["skipgram_targets"])
+        torch.testing.assert_close(loader.dataset.inputs, namespace["skipgram_inputs"])
+        torch.testing.assert_close(loader.dataset.targets, namespace["skipgram_targets"])
         self.assertTrue(torch.equal(
             loader.generator.get_state(), torch.Generator().manual_seed(17).get_state(),
         ))
 
-    def test_skipgram_top_four_comes_from_one_cat_prediction(self):
+    def test_skipgram_top_four_is_read_from_the_monitor_not_predicted_twice(self):
         tree = ast.parse(self.code["06c-sg-04"])
-        definition = next(
-            node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == "SkipGram"
-        )
-        namespace = {"nn": torch.nn, "TrainableLanguageModel": TrainableLanguageModel,
-                     "WordEmbeddingLanguageModel": WordEmbeddingLanguageModel}
-        exec(compile(ast.Module(body=[definition], type_ignores=[]), "SkipGram", "exec"), namespace)
-        with torch.random.fork_rng(devices=[]):
-            model = namespace["SkipGram"](7, 4)
+        self.assertFalse(any(isinstance(node, ast.With) for node in tree.body))
+        self.assertIn('SkipGramEpochMonitor(skipgram_model, skipgram_validator, "on", itos)',
+                      self.code["06c-sg-04"])
+        self.assertIn('skipgram_monitor.history[-1]["neighbours"]', self.code["06c-sg-04"])
+        model = SkipGram(7, 4)
         with torch.no_grad():
             model.output.weight.zero_()
             model.output.bias.copy_(torch.arange(7))
-        namespace.update({"torch": torch, "skipgram_model": model, "stoi": {"on": 2}})
-        predictions = [node for node in tree.body if isinstance(node, ast.With)]
-        self.assertEqual(len(predictions), 1)
-        with patch.object(model, "forward", wraps=model.forward) as forward:
-            exec(compile(ast.Module(body=predictions, type_ignores=[]), "top-four", "exec"), namespace)
-        forward.assert_called_once()
-        torch.testing.assert_close(forward.call_args.args[0], torch.tensor([2]))
-        self.assertEqual(tuple(namespace["neighbour_logits"].shape), (1, 7))
-        self.assertEqual(namespace["predicted_ids"].tolist(), [6, 5, 4, 3])
+        validator = Mock()
+        validator.evaluate.return_value.loss = 1.0
+        monitor = SkipGramEpochMonitor(model, validator, "c", list("abcdefg"))
+        with redirect_stdout(StringIO()):
+            monitor.record_before(2.0)
+            monitor.record_epoch(1, 1.5)
+        self.assertEqual(monitor.history[-1]["neighbours"], ["g", "f", "e", "d"])
 
     def test_prediction_driven_word_profiles_finish_the_training_section(self):
         explanation = next(
@@ -923,19 +924,17 @@ class CoreLessonTests(unittest.TestCase):
         self.assertIn("embedding_row_shifts", self.code["06c-21"])
 
     def test_data_and_model_subclasses_supply_hooks_not_duplicate_pipelines(self):
-        self.assertIn("CBOWDataLoader(window_ids", self.code["06c-09"])
-        self.assertIn("cbow_data.prepare_data()", self.code["06c-09"])
-        self.assertIn("cbow_data.make_dataloader()", self.code["06c-09"])
-        self.assertIn("SkipGramDataLoader(window_ids", self.code["06c-sg-02"])
-        self.assertIn("skipgram_data.prepare_data()", self.code["06c-sg-02"])
-        self.assertIn("skipgram_data.make_dataloader()", self.code["06c-sg-02"])
+        self.assertIn("CBOWDataset(window_ids", self.code["06c-09"])
+        self.assertIn("DataLoader(\n    cbow_data,", self.code["06c-09"])
+        self.assertIn("SkipGramDataset(window_ids", self.code["06c-sg-02"])
+        self.assertIn("DataLoader(\n    skipgram_data,", self.code["06c-sg-02"])
         self.assertNotIn("torch.cat", self.code["06c-09"])
         skipgram_workflow = ast.Module(body=[
             node for node in ast.parse(self.code["06c-sg-02"]).body
             if not isinstance(node, ast.ClassDef)
         ], type_ignores=[])
         self.assertNotIn(".repeat_interleave(", ast.unparse(skipgram_workflow))
-        self.assertIn("CBOWDataLoader(cat_window_ids)", self.code["ch03a-probe-baseline"])
+        self.assertIn("CBOWDataset(cat_window_ids)", self.code["ch03a-probe-baseline"])
         self.assertIn("CBOWValidator(validation_windows", self.code["ch03a-core-validation"])
         for cell_id, name in (("06c-17", "CBOW"), ("06c-sg-04", "SkipGram")):
             definition = next(
@@ -1113,7 +1112,7 @@ class CoreLessonTests(unittest.TestCase):
         ]
         namespace = {"nn": torch.nn, "TrainableLanguageModel": TrainableLanguageModel,
                      "WordEmbeddingLanguageModel": WordEmbeddingLanguageModel,
-                     "CBOWDataLoader": CBOWDataLoader}
+                     "CBOWDataset": CBOWDataset}
         exec(compile(ast.Module(body=definitions, type_ignores=[]), "CBOW", "exec"), namespace)
         expected_contexts = torch.tensor([[1, 2, 4, 1], [2, 3, 1, 5]])
         namespace.update({
@@ -1165,8 +1164,8 @@ class CoreLessonTests(unittest.TestCase):
         }
         for filename, names in (
             ("language_data.py", [
-                "WindowDataLoader", "CBOWDataLoader",
-                "SkipGramDataLoader", "prepare_sequence_data",
+                "validate_window_ids", "WindowDataset", "CBOWDataset",
+                "SkipGramDataset", "prepare_sequence_data",
             ]),
             ("language_model.py", [
                 "TrainingRun", "TrainableLanguageModel", "WordEmbeddingLanguageModel",
@@ -1185,7 +1184,6 @@ class CoreLessonTests(unittest.TestCase):
         self.assertNotIn("heldout_cbow_loss", notebook_nodes)
         self.assertNotIn("ModelValidator", notebook_nodes)
         self.assertNotIn("make_dataloader", notebook_nodes)
-        self.assertNotIn("validate_window_ids", notebook_nodes)
         self.assertNotIn("word_probe", notebook_nodes)
         self.assertNotIn("report_probe", notebook_nodes)
         self.assertNotIn("ModelProbeRecorder", notebook_nodes)
@@ -1204,12 +1202,12 @@ class CoreLessonTests(unittest.TestCase):
                         keyword.arg == "words" for keyword in node.keywords
                     ))
 
-    def test_before_after_recording_is_external_while_epoch_callbacks_stay_inline(self):
+    def test_before_after_recording_and_epoch_monitors_live_in_the_validation_module(self):
         self.assertIn("cbow_recorder.record_before(", self.code["ch03a-probe-baseline"])
         self.assertNotIn("with torch.inference_mode", self.code["ch03a-probe-baseline"])
         for cell_id, recorder, callback in (
-            ("06c-21", "cbow_recorder", "record_cbow_epoch"),
-            ("ch03a-sequence-training", "sequence_recorder", "record_sequence_epoch"),
+            ("06c-21", "cbow_recorder", "on_epoch_end=cbow_monitor.record_epoch"),
+            ("ch03a-sequence-training", "sequence_recorder", "on_epoch_end=sequence_monitor.record_epoch"),
         ):
             self.assertIn(f"{recorder}.record_after()", self.code[cell_id])
             if recorder == "cbow_recorder":
@@ -1217,10 +1215,9 @@ class CoreLessonTests(unittest.TestCase):
                 self.assertIn(f"{recorder}.report_embeddings(", self.code[cell_id])
             else:
                 self.assertIn(f"{recorder}.report_after_training(", self.code[cell_id])
-                self.assertIn(f"{recorder}.record_epoch(", self.code[cell_id])
-            self.assertTrue(any(
-                isinstance(node, ast.FunctionDef) and node.name == callback
-                for node in ast.parse(self.code[cell_id]).body
+            self.assertIn(callback, self.code[cell_id])
+            self.assertFalse(any(
+                isinstance(node, ast.FunctionDef) for node in ast.parse(self.code[cell_id]).body
             ))
 
     def test_each_training_section_is_followed_by_its_validation_comparison(self):
@@ -1318,6 +1315,9 @@ class CoreLessonTests(unittest.TestCase):
 
             def forward(self, inputs, target_ids=None):
                 return self.scores.expand(len(inputs), -1)
+
+            def training_loss(self, input_ids, target_ids, loss_function):
+                return loss_function(self(input_ids), target_ids)
 
         model = FixedScores()
         contexts = torch.zeros((767, 4), dtype=torch.long)

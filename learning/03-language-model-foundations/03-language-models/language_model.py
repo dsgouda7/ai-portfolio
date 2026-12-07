@@ -1,8 +1,6 @@
 """Shared prediction contracts, word layers, and optimizer training order."""
 
 from abc import ABC, abstractmethod
-from collections.abc import Callable
-from dataclasses import dataclass
 import time
 
 import torch
@@ -11,11 +9,11 @@ from torch.optim import Optimizer
 from torch.utils.data import DataLoader
 
 
-@dataclass
 class TrainingRun:
     # A plain result record keeps measured losses and time separate from the model's weights.
-    losses: list[float]
-    seconds: float
+    def __init__(self, losses, seconds):
+        self.losses = losses
+        self.seconds = seconds
 
 
 class TrainableLanguageModel(nn.Module, ABC):
@@ -27,35 +25,16 @@ class TrainableLanguageModel(nn.Module, ABC):
         raise NotImplementedError("A language model must define its prediction route.")
 
     def targets_for_loss(self, target_ids):
-        # Which answers should the guesses be marked against?
-        # CBOW and Skip-gram: the loader's answers already line up one-to-one
-        # with the guesses, so hand them back unchanged.
-        # A subclass overrides this when guesses and answers are offset
-        # (the encoder-decoder drops its <bos> start marker).
+        # Which answers do the guesses line up with? Usually the answers exactly as
+        # given. The encoder-decoder overrides this to drop its <bos> start marker.
+        # Validation also calls this, to know what each guess is checked against.
         return target_ids
 
+    @abstractmethod
     def training_loss(self, input_ids, target_ids, loss_function):
-        # 1. Make the guesses. self(...) runs the subclass's forward().
-        #    target_ids rides along because the encoder-decoder needs it for
-        #    teacher forcing; CBOW and Skip-gram simply ignore it.
-        #      CBOW / Skip-gram scores: [B, V]     one guess per lesson
-        #      Encoder-decoder scores:  [B, T, V]  one guess per output step
-        logits = self(input_ids, target_ids)
-
-        # 2. Pick the answers those guesses should be checked against.
-        expected_ids = self.targets_for_loss(target_ids)
-
-        # 3. Calculate the flat versions of logits and targets for the loss function.
-        # logits.reshape(-1, logits.shape[-1]) flattens the batch and time dimensions
-        # into one dimension, keeping the vocabulary dimension intact. This is needed
-        # for the loss function which expects [N, V] for logits and [N] for targets.
-        # for example, if logits is [2, 3, 5] (B=2, T=3, V=5), flat_logits
-        # will be [6, 5] and flat_targets will be [6]
-        flat_logits = logits.reshape(-1, logits.shape[-1])
-        flat_targets = expected_ids.reshape(-1)
-
-        # 4. One number: on average, how surprised was the model by the right answers?
-        return loss_function(flat_logits, flat_targets)
+        # Each model grades its own guesses. Guesses come in different shapes
+        # (one per question, or one per writing step), so each model knows best.
+        raise NotImplementedError("A language model must define how its guesses are graded.")
 
     def configure_loss_function(self) -> nn.Module:
         return nn.CrossEntropyLoss()
@@ -68,8 +47,7 @@ class TrainableLanguageModel(nn.Module, ABC):
         dataloader: DataLoader,
         epochs: int,
         learning_rate: float = 0.008,
-        *,
-        on_epoch_end: Callable[[int, float], None] | None = None,
+        on_epoch_end=None,
     ) -> TrainingRun:
         if epochs < 1:
             raise ValueError("Training requires at least one epoch.")
@@ -83,7 +61,7 @@ class TrainableLanguageModel(nn.Module, ABC):
 
     def fit_language_model(
         self, dataloader, loss_function, optimizer, epochs,
-        *, on_epoch_end: Callable[[int, float], None] | None = None,
+        on_epoch_end=None,
     ) -> list[float]:
         if epochs < 1:
             raise ValueError("Training requires at least one epoch.")
@@ -147,6 +125,11 @@ class WordEmbeddingLanguageModel(TrainableLanguageModel):
         hidden_features = self.activation(self.hidden(features))
         return self.output(hidden_features)
 
+    def training_loss(self, input_ids, target_ids, loss_function):
+        # One guess per question: scores [B, V] already line up with answers [B].
+        scores = self(input_ids)
+        return loss_function(scores, target_ids)
+
 
 class CBOW(WordEmbeddingLanguageModel):
     # Reuses the shared word model and averages its clue profiles.
@@ -189,3 +172,17 @@ class EncoderDecoderLM(TrainableLanguageModel):
 
     def targets_for_loss(self, target_ids):
         return target_ids[:, 1:]
+
+    def training_loss(self, input_ids, target_ids, loss_function):
+        # Guesses: [B, T, V], one row of word scores per writing step.
+        scores = self(input_ids, target_ids)
+        # Answers: [B, T], the correct word for each of those steps.
+        answers = self.targets_for_loss(target_ids)
+        # The loss function grades a flat list of guesses, one row each, so lay the
+        # B x T grid out row by row: [B, T, V] -> [B*T, V] and [B, T] -> [B*T].
+        # Only the indexing changes: row b*T + t is batch item b, step t.
+        batch, steps, vocabulary = scores.shape
+        return loss_function(
+            scores.reshape(batch * steps, vocabulary),
+            answers.reshape(batch * steps),
+        )
