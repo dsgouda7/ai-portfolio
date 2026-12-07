@@ -15,13 +15,13 @@ CHAPTER_DIR = next(
         Path.cwd(),
         Path.cwd() / "learning" / "03-language-model-foundations" / "03-language-models",
     )
-    if (folder / "encoder_decoder_example.py").is_file()
+    if (folder / "lib" / "encoder_decoder_example.py").is_file()
 )
 if str(CHAPTER_DIR) not in sys.path:
     sys.path.insert(0, str(CHAPTER_DIR))
 
-from language_data import CAT_WORDS
-from encoder_decoder_example import (
+from lib.language_data import CAT_WORDS
+from lib.encoder_decoder_example import (
     BOS, EOS, VOCABULARY, decode_ids, encode_words, load_cat_corpus,
     teacher_inputs, training_batches,
 )

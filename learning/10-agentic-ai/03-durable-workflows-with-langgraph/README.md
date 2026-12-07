@@ -1,7 +1,5 @@
 # Chapter 03 — Durable Workflows with LangGraph
 
-**Contents:** [one-line map of this directory](CONTENTS.md)
-
 **Failure being repaired:** Hidden branches make Finance routing unauditable, and a crash causes completed gathering work to run again.
 
 **Prerequisites:** [Chapter 02a](../02a-skills-discovery-composition-and-versioning/README.md), durable state from [Chapter 02](../02-state-context-and-memory/README.md), and Python graph/state-machine basics.
@@ -18,4 +16,9 @@
 
 **Previous:** [Chapter 02a — Skills](../02a-skills-discovery-composition-and-versioning/README.md) · **Next:** [Chapter 04 — Agentic RAG](../04-agentic-rag-and-self-correction/README.md)
 
-[Open the notebook](03-durable-workflows-with-langgraph.ipynb)
+## In this folder
+
+The lesson notebook. Make workflow branches visible and resume after a crash without repeating completed gathering work. Run it top to bottom; its proof cells check the required evidence listed above.
+[Notebook](03-durable-workflows-with-langgraph.ipynb)
+
+Shared OrderFlow fixtures and deterministic test doubles used by this notebook live in the track-level [lib/](../lib/) package.

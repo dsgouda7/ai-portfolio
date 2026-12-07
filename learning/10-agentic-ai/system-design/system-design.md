@@ -1,6 +1,6 @@
 # Designing an Agentic AI Platform — System Design
 
-**Contents:** [one-line map of this directory](CONTENTS.md)
+**Contents:** [navigation map of this directory](README.md)
 
 > **Interview framing:** *"Design a platform that lets users create and deploy AI agents, register
 > tools/MCP servers/skills, configure LLM providers, and run those agents safely in production —

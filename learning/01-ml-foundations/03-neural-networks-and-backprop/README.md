@@ -10,7 +10,29 @@ Those weights are hand-set, not trained. A separate one-case calculation traces 
 The dropout experiment checks scaling in expectation, not a generalization improvement.
 
 **Before this:** [ML Basics](../02-ml-basics/README.md).
-**Contents:** [lesson map](CONTENTS.md).
+
+## What's here
+
+### Main lesson
+
+Inspect four XOR cases in hidden space, trace one loss backward, and check four weight
+gradients against numerical estimates.
+[Notebook](01-smartval-neural-networks-and-backprop.ipynb)
+
+### Optional
+
+Recover a damaged synthesizer preset by tracing prediction errors back to its controls.
+[Audible backpropagation capstone](optional/README.md)
+
+### Authoring notes
+
+Illustration briefs and integration checks for both notebooks. For authors, not a learner lesson.
+[Image plan](notes/images.plan.md)
+
+### Folders
+
+Diagrams of the forward pass, XOR's layout, and depth versus width decision boundaries.
+[images/](images/)
 
 ## Setup
 

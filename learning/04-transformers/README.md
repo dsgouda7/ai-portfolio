@@ -1,7 +1,5 @@
 # Stage 04: Transformers
 
-**Contents:** [one-line map of this directory](CONTENTS.md)
-
 **Previous:** [Stage 03 · Language-Model Foundations](../03-language-model-foundations/README.md)
 
 **Current:** Stage 04 · Transformers
@@ -11,6 +9,84 @@
 This track follows one idea all the way through a Transformer: turn text into token IDs, turn IDs into vectors, expose the need for position, let attention exchange information, let feed-forward layers refine each token, turn final vectors into vocabulary scores, and use prediction error to improve every learned step.
 
 The first chapters use small sentences such as `the cat sat on the mat` because the mechanism should be understandable without a fictional business wrapper. Later chapters use the repository's local text corpus only when real data artifacts are necessary to build and train a small base model.
+
+## Setup
+
+Run `setup.ps1` on Windows or `setup.sh` on Linux/macOS. Either script creates or reuses this stage's `.venv`, installs the adjacent `requirements.txt`, registers the stage-unique `learning-04-transformers` Jupyter kernel, and assigns it to every notebook in this directory. Every notebook starts in a fresh kernel.
+[setup.ps1](setup.ps1) (Windows) · [setup.sh](setup.sh) (Linux/macOS) · [requirements.txt](requirements.txt)
+
+## Main lessons, in order
+
+Each Part has a notebook you run and, for most Parts, short handwritten theory notes
+that tell the same story without code.
+
+### Part 1 — Token embeddings to Transformers
+
+How does a word become a learned row, and why is knowing *which* word it is not the
+same as knowing what it means in this sentence?
+[Notebook](01-token-embeddings-to-transformers.ipynb) · [Theory notes](notes/01-token-embeddings-to-transformers-theory.md)
+
+### Part 2 — Attention, position, and RoPE
+
+Lets each position pull useful information from the others, then shows why word
+order must be added back in, first by adding position and then by rotating (RoPE).
+[Notebook](02-attention-and-position.ipynb) · [Theory notes](notes/02-attention-and-position-theory.md)
+
+### Part 3 — The complete Transformer block
+
+Combines several attention views with private per-word processing and protected
+learning paths into one reusable block, then turns its output into word scores and a loss.
+[Notebook](03-complete-transformer-block.ipynb) · [Theory notes](notes/03-complete-transformer-block-theory.md)
+
+### Part 4A — Why a decoder-only model works
+
+Hides future answers during next-word practice, and keeps the rules for predicting
+separate from the rules for picking the word that actually gets written.
+[Notebook](04a-decoder-only-language-model-theory.ipynb) · [Theory notes](notes/04-decoder-only-language-model-theory.md)
+
+### Part 4B — Decoder-only PyTorch lab
+
+Implements Part 4A in PyTorch: batches of unequal sentences, next-word training, and
+generation that reuses earlier work without changing its answers.
+[Notebook](04b-decoder-only-language-model-lab.ipynb)
+
+### Part 5A — Why cross-attention exists
+
+Gives a writer access to every position of a separate source, instead of squeezing
+the whole input into one pooled summary.
+[Notebook](05a-encoder-decoder-and-cross-attention-theory.ipynb) · [Theory notes](notes/05-encoder-decoder-and-cross-attention-theory.md)
+
+### Part 5B — Encoder-decoder PyTorch lab
+
+Trains a reader-and-writer model to reverse short lists, then compares practice with
+the correct earlier words against generation from its own guesses.
+[Notebook](05b-encoder-decoder-and-cross-attention-lab.ipynb)
+
+### Part 6 — Inside a modern decoder-only LLM
+
+Looks at the block changes in current LLMs that improve scaling, long context, and
+memory use, while next-word prediction stays exactly the same.
+[Notebook](06-modern-decoder-only-llm.ipynb) · [Theory notes](notes/06-modern-decoder-only-llm-theory.md)
+
+## Quick revision notes
+
+A complete Transformer encoder-decoder in short, copyable code, using list reversal
+(`7 3 4` becomes `4 3 7`) to show why the writer keeps every source note open.
+[Transformer encoder-decoder](notes/05b-minimal-transformer-encoder-decoder-notes.md)
+
+## Optional route
+
+A shorter path for returning readers who already know text pieces, learned rows,
+running memory, and reader/writer roles. Three self-contained notebooks with a readiness check.
+[Focused Transformer route](focused/README.md)
+
+## Folders
+
+Diagrams and animations used in the lessons. `PROMPTS.md` records how each generated image was made.
+[images/](images/) · [Image prompts](images/PROMPTS.md)
+
+The handwritten theory notes and quick revision notes listed above.
+[notes/](notes/)
 
 ## Reader map: what changes in each Part
 
@@ -69,14 +145,14 @@ optimizer responsibilities; the refresher is the quick recovery point for those 
 
 | Part | Artifact | Start with the job | End with the evidence |
 |---|---|---|---|
-| [1. Token Embeddings to Transformers](01-token-embeddings-to-transformers.ipynb) · [Theory](01-token-embeddings-to-transformers-theory.md) | Carry token IDs and learned vectors into contextual modeling | Pieces, IDs, trainable lookup rows, gradient updates, and the ordering failure | Establishes the substrate every Transformer consumes |
-| [2. Attention, Position, and RoPE](02-attention-and-position.ipynb) · [Theory](02-attention-and-position-theory.md) | Let token positions retrieve useful context | Minimal attention, permutation failure, additive position, RoPE, Q/K/V, and scaling | Makes contextual routing and relative position visible before block complexity |
-| [3. The Complete Transformer Block](03-complete-transformer-block.ipynb) · [Theory](03-complete-transformer-block-theory.md) | Build one reusable shape-preserving unit | Multi-head attention, FFN, normalization, residuals, logits, loss, and backpropagation | Shared foundation for every Transformer family |
-| 4A | [Decoder-Only Theory Notebook](04a-decoder-only-language-model-theory.ipynb) · [Handwritten Theory](04-decoder-only-language-model-theory.md) | Make one growing tape future-blind | Causal objective, shifted labels, three mask jobs, serial generation, temperature/top-k, and cache economics |
+| [1. Token Embeddings to Transformers](01-token-embeddings-to-transformers.ipynb) · [Theory](notes/01-token-embeddings-to-transformers-theory.md) | Carry token IDs and learned vectors into contextual modeling | Pieces, IDs, trainable lookup rows, gradient updates, and the ordering failure | Establishes the substrate every Transformer consumes |
+| [2. Attention, Position, and RoPE](02-attention-and-position.ipynb) · [Theory](notes/02-attention-and-position-theory.md) | Let token positions retrieve useful context | Minimal attention, permutation failure, additive position, RoPE, Q/K/V, and scaling | Makes contextual routing and relative position visible before block complexity |
+| [3. The Complete Transformer Block](03-complete-transformer-block.ipynb) · [Theory](notes/03-complete-transformer-block-theory.md) | Build one reusable shape-preserving unit | Multi-head attention, FFN, normalization, residuals, logits, loss, and backpropagation | Shared foundation for every Transformer family |
+| 4A | [Decoder-Only Theory Notebook](04a-decoder-only-language-model-theory.ipynb) · [Handwritten Theory](notes/04-decoder-only-language-model-theory.md) | Make one growing tape future-blind | Causal objective, shifted labels, three mask jobs, serial generation, temperature/top-k, and cache economics |
 | 4B | [Decoder-Only PyTorch Lab](04b-decoder-only-language-model-lab.ipynb) | Implement the Part 4A contracts | `Dataset`/`DataLoader`/collation, loss flattening, generation boundaries, and cache parity |
-| 5A | [Encoder-Decoder Theory Notebook](05a-encoder-decoder-and-cross-attention-theory.ipynb) · [Handwritten Theory](05-encoder-decoder-and-cross-attention-theory.md) | Read one sequence and write another | Mean-pooling bottleneck, addressable source memory, cross-attention, exposure bias, and cache roles |
+| 5A | [Encoder-Decoder Theory Notebook](05a-encoder-decoder-and-cross-attention-theory.ipynb) · [Handwritten Theory](notes/05-encoder-decoder-and-cross-attention-theory.md) | Read one sequence and write another | Mean-pooling bottleneck, addressable source memory, cross-attention, exposure bias, and cache roles |
 | 5B | [Encoder-Decoder PyTorch Lab](05b-encoder-decoder-and-cross-attention-lab.ipynb) | Make source-to-target routing inspectable | Reversal training, rectangular cross-attention, learned routing, and teacher-forced/free-running evaluation |
-| [6. Modern Decoder-Only LLM](06-modern-decoder-only-llm.ipynb) · [Theory](06-modern-decoder-only-llm-theory.md) | Keep next-token prediction but improve the block | RMSNorm, RoPE, grouped-query attention, and SwiGLU | Better training and inference trade-offs at current LLM scale |
+| [6. Modern Decoder-Only LLM](06-modern-decoder-only-llm.ipynb) · [Theory](notes/06-modern-decoder-only-llm-theory.md) | Keep next-token prediction but improve the block | RMSNorm, RoPE, grouped-query attention, and SwiGLU | Better training and inference trade-offs at current LLM scale |
 
 ## Architecture Choice in One View
 
@@ -101,8 +177,6 @@ This table isolates the information-moving steps. The residual paths that carry 
 ![Encoder and decoder-only blocks each have attention then a feed-forward step. A source-conditioned writer adds cross-attention between its causal self-attention and feed-forward step.](images/04-block-family-comparison.png)
 *The writer with a separate source has one extra place to look: cross-attention.*
 
-
-Run `setup.ps1` on Windows or `setup.sh` on Linux/macOS. Either script creates or reuses this stage's `.venv`, installs the adjacent `requirements.txt`, registers the stage-unique `learning-04-transformers` Jupyter kernel, and assigns it to every notebook in this directory. Every notebook starts in a fresh kernel.
 
 Stage 04 ends with a complete modern decoder-only architecture. Continue to
 [Stage 05 · LLM Training](../05-llm-training/README.md) to build its pretraining data contract,

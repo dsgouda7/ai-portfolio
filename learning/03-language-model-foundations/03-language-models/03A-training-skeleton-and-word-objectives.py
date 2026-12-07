@@ -25,14 +25,14 @@ CHAPTER_DIRECTORY = (
     Path(__file__).resolve().parent if "__file__" in globals() else
     next(candidate for candidate in (
         Path.cwd(), Path.cwd() / "learning" / "03-language-model-foundations" / "03-language-models",
-    ) if (candidate / "real_text_embeddings.py").is_file())
+    ) if (candidate / "lib" / "real_text_embeddings.py").is_file())
 )
 if str(CHAPTER_DIRECTORY) not in sys.path:
     sys.path.insert(0, str(CHAPTER_DIRECTORY))
-from real_text_embeddings import read_story_sentences, read_stories, story_sentences, tokenize
+from lib.real_text_embeddings import read_story_sentences, read_stories, story_sentences, tokenize
 
 INTRO_STORIES = 1_000
-from language_data import CAT_SENTENCE, CAT_WORDS
+from lib.language_data import CAT_SENTENCE, CAT_WORDS
 CAT_PROBE = CAT_SENTENCE
 real_documents = read_story_sentences(INTRO_STORIES)
 # One independent document at the END, not copies inserted among the stories.
@@ -191,7 +191,7 @@ print("Batch inputs:", tuple(cbow_batch_contexts.shape))
 print("Batch answers:", tuple(cbow_batch_targets.shape))
 
 # All later models use these same reserved stories and fixed word IDs.
-from real_text_embeddings import prepare_validation_windows
+from lib.real_text_embeddings import prepare_validation_windows
 VALIDATION_STORIES = 200
 validation_windows = prepare_validation_windows(
     stoi, INTRO_STORIES, reserved_stories=VALIDATION_STORIES, window_width=window_width,
@@ -347,7 +347,7 @@ print("Input cbow_contexts:", tuple(cbow_batch_contexts.shape))
 print("Vocabulary logits:", tuple(untrained_logits.shape))
 
 # %% 3.1 - Import prediction recording helpers
-from language_validation import ModelProbeRecorder, word_probe
+from lib.language_validation import ModelProbeRecorder, word_probe
 
 # %% 3.1 - Before training: inspect two familiar questions
 cat_contexts = CBOWDataset(cat_window_ids).inputs
@@ -361,12 +361,12 @@ cat_before_logits = cbow_before_record.logits
 cbow_before = cbow_before_record.probes
 
 # %% 3.2 - Prepare validation without owning its implementation
-from language_validation import CBOWValidator
+from lib.language_validation import CBOWValidator
 
 cbow_validator = CBOWValidator(validation_windows, words=itos)
 
 # %% 3.3 - Train this CBOW now and watch each epoch
-from language_validation import CBOWEpochMonitor
+from lib.language_validation import CBOWEpochMonitor
 
 # The monitor only WATCHES training. We give it the model, the reserved-story
 # validator, one familiar question (cat sat ___ the mat), the vocabulary and the
@@ -445,7 +445,7 @@ for center, neighbour in zip(on_window_pairs.inputs.tolist(), on_window_pairs.ta
     print(f"  {itos[center]} -> {itos[neighbour]}")
 
 # %% 4.2 - Train and inspect Skip-gram
-from language_validation import SkipGramEpochMonitor, SkipGramValidator
+from lib.language_validation import SkipGramEpochMonitor, SkipGramValidator
 
 
 class SkipGram(WordEmbeddingLanguageModel):
@@ -632,13 +632,13 @@ sequence_model = EncoderDecoderLM(
 )
 cat_sources = source_sequences[-1:]
 cat_answers = sequence_targets[-1:]
-from encoder_decoder_feedback import compare_feedback_routes
+from lib.encoder_decoder_feedback import compare_feedback_routes
 embedding_feedback = compare_feedback_routes(
     sequence_model, cat_sources[:1], cat_answers[:1], sequence_itos,
 )
 
 # %% 5.4 - Train the reader/writer; keep reporting separate
-from language_validation import (
+from lib.language_validation import (
     EncoderDecoderEpochMonitor, EncoderDecoderProbeRecorder, EncoderDecoderValidator,
 )
 sequence_validator = EncoderDecoderValidator(
@@ -680,7 +680,7 @@ sequence_validation_comparison = sequence_validator.compare_after(
 )
 
 # %% 5.5 - Measure order and inspect one uncorrected continuation
-from language_validation import compare_source_order, greedy_decode
+from lib.language_validation import compare_source_order, greedy_decode
 order_check = compare_source_order(sequence_model, cat_sources[:1], BOS_ID)
 print(f"Mean-row difference (rounding only): {order_check.mean_difference:.2e}")
 print(f"Final-state difference after reversal: {order_check.hidden_difference:.6f}")

@@ -1,6 +1,6 @@
 # Azure Operational LLM Serving
 
-**Contents:** [one-line map of this directory](CONTENTS.md)
+Measure a local serving contract before making any claims about cloud behavior.
 
 > **Evidence banner:** `LOCAL` mechanisms, `SUBSTITUTED` model work, `UNVALIDATED` Azure behavior.
 
@@ -57,17 +57,35 @@ This chapter composes mechanisms owned elsewhere; it does not reteach them:
 
 ## Files
 
+### The lesson
+
+What breaks when a working adapter faces many users, retries, duplicate requests
+and a new release? Tests admission limits, deadlines, duplicate-request handling
+and release changes against a local stand-in service, without claiming anything
+about live Azure.
+[Notebook](azure-operational-llm-serving.ipynb)
+
+### Setup
+
+Isolated local environment and notebook kernel; `requirements.txt` holds only the
+JSON Schema validation packages.
+[setup.ps1](setup.ps1) (Windows) · [setup.sh](setup.sh) (macOS/Linux) · [requirements.txt](requirements.txt)
+
+### Code layout
+
+The helper the notebook imports: the local HTTP server, readiness and lifecycle,
+admission and retry mechanics, metrics, and the switchable endpoint adapter.
+[lib/serving_lab.py](lib/serving_lab.py)
+
+### Fixtures
+
 | Path | Purpose |
 |---|---|
-| `azure-operational-llm-serving.ipynb` | Validated failure-first tutorial with outputs cleared |
-| `requirements.txt` | JSON Schema validation dependencies only |
-| `setup.ps1`, `setup.sh` | Isolated local environment and kernel setup |
 | `fixtures/deployment.local.json` | Default local endpoint-adapter profile |
 | `fixtures/deployment.azureml-apim.json` | Network-blocked Azure ML/APIM production shape |
 | `fixtures/model-release-manifest.json` | Contract-valid shape with fake tutorial digests |
 | `fixtures/privacy-safe-request.json` | Public style-guide prompt; no manuscript text |
 | `fixtures/operational-slo-policy.json` | Illustrative local thresholds and cloud revalidation list |
-| `scripts/serving_lab.py` | Local HTTP, lifecycle, resilience, metrics, and adapter mechanisms |
 
 ## Configuration Boundary
 

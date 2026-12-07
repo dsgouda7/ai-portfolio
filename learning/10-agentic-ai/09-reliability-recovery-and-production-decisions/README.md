@@ -1,7 +1,5 @@
 # Chapter 09 — Reliability, Recovery, and Production Decisions
 
-**Contents:** [one-line map of this directory](CONTENTS.md)
-
 **Failure being repaired:** Retrying an ambiguous financial action can duplicate a commitment, while partial failure leaves no trustworthy resume or compensation path.
 
 **Prerequisites:** [Chapter 08](../08-multi-agent-communication-and-coordination/README.md), durable checkpoints/events, idempotent tool surfaces, and trajectory evaluation.
@@ -20,4 +18,9 @@
 
 **Previous:** [Chapter 08 — Multi-Agent Coordination](../08-multi-agent-communication-and-coordination/README.md) · **Next:** [Stage 11 — AI Infrastructure](../../11-ai-infrastructure/README.md)
 
-[Open the notebook](09-reliability-recovery-and-production-decisions.ipynb)
+## In this folder
+
+The lesson notebook. Recover from uncertain financial actions without duplicating commitments or losing the evidence needed to resume. Run it top to bottom; its proof cells check the required evidence listed above.
+[Notebook](09-reliability-recovery-and-production-decisions.ipynb)
+
+Shared OrderFlow fixtures and deterministic test doubles used by this notebook live in the track-level [lib/](../lib/) package.

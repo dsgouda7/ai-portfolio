@@ -1,6 +1,6 @@
 # Systems Composition: From Model Server to Reliable Service
 
-**Contents:** [one-line map of this directory](CONTENTS.md)
+Find which boundary prevents added replicas from improving long waits.
 
 **Previous:** [Inference Systems](../07-inference-systems/inference-systems.ipynb) and [LLM Gateway](../../09-llm-gateway/README.md)  
 **Current:** Required systems-composition bridge  
@@ -43,10 +43,21 @@ model artifact
 | Prove | Show that replica count is ineffective behind a serializing gate, then bound accepted queue wait |
 | Evidence class | `LOCAL_FIXTURE`: mechanics demonstrated; production capability and live behavior remain unvalidated |
 
-## Required Artifacts
+## What's in this folder
 
-1. [Systems-composition lab](systems-composition-lab.ipynb)
-2. [Systems-composition theory notes](systems-composition-theory.md)
+### The lab: when more replicas do not fix tail latency
+
+Does adding two more replicas help when the gateway still lets only one request
+through at a time? Runs a small, repeatable burst of requests through four queue
+and admission policies and compares the waits, so you can see when extra replicas
+sit idle behind a one-at-a-time gate.
+[Notebook](systems-composition-lab.ipynb)
+
+### Theory notes
+
+The same story in short prose, without code: why who owns the queue, the
+admission limit, and the scaling signal must agree before extra replicas can help.
+[Theory notes](notes/systems-composition-theory.md)
 
 The lab uses a deterministic synthetic burst and Python's standard library. It does not benchmark a
 real model server, reproduce continuous batching, predict a cloud autoscaler, or establish a

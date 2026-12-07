@@ -4,16 +4,33 @@ Start with a free kick, then use SmartVal to ask which predictions to trust and 
 weight change would affect an error. This stage builds the intuition; Stage 02 gives the
 training state and repeated updates explicit homes in PyTorch.
 
-**Contents:** [lesson map](CONTENTS.md). Each chapter has its own setup scripts.
+See what a prediction, an error, and a gradient actually mean before building training loops.
+Each chapter has its own setup scripts.
 
-## Required route
+## Required route, in order
 
-1. [Math Foundations](01-math-foundations/README.md)
-2. [ML Basics](02-ml-basics/README.md)
-3. [Neural Networks and Backpropagation](03-neural-networks-and-backprop/README.md)
+### 01 — Mathematical Foundations for ML
 
-**Optional:** [audible backpropagation lab](03-neural-networks-and-backprop/optional/README.md),
-after Chapter 03. It does not block the required route.
+Use a football free kick to see how direction, change, repeated updates, and uncertainty
+become learning tools.
+[Math Foundations](01-math-foundations/README.md)
+
+### 02 — ML Basics
+
+Separate practice data from fair tests, compare miss sizes, and choose when a probability
+should trigger a flag.
+[ML Basics](02-ml-basics/README.md)
+
+### 03 — Neural Networks and Backpropagation
+
+Turn four XOR cases into useful hidden coordinates, then check local weight sensitivities.
+[Neural Networks and Backpropagation](03-neural-networks-and-backprop/README.md)
+
+## Optional
+
+After Chapter 03, hear the same responsibility chain restore four synthesizer controls.
+It does not block the required route or Stage 02.
+[Audible backpropagation lab](03-neural-networks-and-backprop/optional/README.md)
 
 The examples stay small on purpose: the kick follows known physics; the rental listings
 are synthetic; XOR's useful features are hand-chosen. The optional synth actually optimizes

@@ -10,7 +10,16 @@ and at update 220. The recovery assertions set targets for a run; the prose does
 that they have passed without execution. Matching one phrase is not general audio restoration.
 
 **Before this:** [required SmartVal chapter](../README.md).
-**Contents:** [branch map](CONTENTS.md).
+This branch adds no required lessons to the main route.
+
+## What's here
+
+Listen to a damaged phrase and use error-guided updates to recover the synthesizer controls.
+[Melodyne Backprop Lab: Restore the Synth](02-melodyne-backprop-synthesizer.ipynb)
+
+The lesson's illustration, plus the reusable prompts used to make it (for authors, not a
+learner lesson).
+[images/](images/) · [Image prompts](images/PROMPTS.md)
 
 ## Setup
 

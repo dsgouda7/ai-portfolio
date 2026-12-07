@@ -17,6 +17,6 @@ PYTHON="${PYTHON:-python3}"
 VENV_PYTHON="$SCRIPT_DIR/.venv-serving/bin/python"
 "$VENV_PYTHON" -m pip install --upgrade pip
 "$VENV_PYTHON" -m pip install -r "$SCRIPT_DIR/requirements-serving.txt"
-"$VENV_PYTHON" "$SCRIPT_DIR/serving_experiments.py" --preflight
+(cd "$SCRIPT_DIR" && "$VENV_PYTHON" -m lib.serving_experiments --preflight)
 "$VENV_PYTHON" -m ipykernel install --user --name real-llm-serving --display-name "Python (real LLM serving GPU)"
 echo "Open real-llm-serving-lab.ipynb and choose Python (real LLM serving GPU)."

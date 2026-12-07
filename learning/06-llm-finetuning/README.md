@@ -1,7 +1,5 @@
 # Stage 06: LLM Fine-Tuning
 
-**Contents:** [one-line map of this directory](CONTENTS.md)
-
 **Previous:** [Stage 05 · LLM Training](../05-llm-training/README.md)
 
 **Current:** Stage 06 · LLM Fine-Tuning
@@ -16,16 +14,56 @@ contract survives across eight novels.
 3 keeps every candidate tied to one declared job. Part 4 starts with the same novel as a pilot
 before it permits the other seven runs.
 
-1. [What Should the Model Learn?](01-llm-finetuning-data-techniques.ipynb) · [Theory notes](01-llm-finetuning-data-techniques-theory.md)
-2. [Where Should the Update Live?](02-llm-finetuning-parameter-techniques.ipynb) · [Theory notes](02-llm-finetuning-parameter-techniques-theory.md)
-3. [Evaluation, Comparison & Decision](03-llm-finetuning-comparison-and-decision.ipynb) · [Theory notes](03-llm-finetuning-comparison-and-decision-theory.md)
-4. [GPU Practice: Fine-Tune and Evaluate Every Riverside Novel](04-llm-finetuning-practice.ipynb) · [Theory notes](04-llm-finetuning-practice-theory.md)
+## Setup
+
+Run once, then pick the chapter kernel in Jupyter. Either script creates this chapter's `.venv`,
+installs `requirements.txt`, registers the Jupyter kernel, and assigns it to all four notebooks.
+[setup.ps1](setup.ps1) (Windows) · [setup.sh](setup.sh) (Linux/macOS) · [requirements.txt](requirements.txt)
 
 The notebooks share the repository-owned
 [`projects/riverside-house-corpus/`](../../projects/riverside-house-corpus/README.md), generated `data/`, and local teaching
-checkpoints. Run `setup.ps1` on Windows or `setup.sh` on Linux/macOS; either script creates this
-chapter's `.venv`, installs `requirements.txt`, registers its Jupyter kernel, and assigns that
-kernel to all four notebooks.
+checkpoints.
+
+## Main lessons, in order
+
+### Part 1 — What should the model learn?
+
+Choose what an existing model should learn by changing the examples and the behavior rewarded
+during practice: plain continuation, instruction examples, or preference comparisons.
+[Notebook](01-llm-finetuning-data-techniques.ipynb)
+
+The same story as short handwritten notes: how continuation, instruction examples, and preference
+comparisons each teach different behavior.
+[Theory notes](notes/01-llm-finetuning-data-techniques-theory.md)
+
+### Part 2 — Where should the update live?
+
+Compare changing every weight with changing a small added correction, and count the memory each
+approach really needs.
+[Notebook](02-llm-finetuning-parameter-techniques.ipynb)
+
+Where an adaptation is stored, and why a smaller update does not remove every memory cost.
+[Theory notes](notes/02-llm-finetuning-parameter-techniques-theory.md)
+
+### Part 3 — Evaluate first, compare second, decide last
+
+Compare isolated candidates using independent quality, safety, speed, and source-history evidence
+before deciding whether anything is ready to release.
+[Notebook](03-llm-finetuning-comparison-and-decision.ipynb)
+
+Why a favorable score cannot replace independent checks and a traceable candidate identity.
+[Theory notes](notes/03-llm-finetuning-comparison-and-decision-theory.md)
+
+### Part 4 — GPU practice: fine-tune and evaluate every Riverside novel
+
+Run staged graphics-card training and evaluation across the eight Riverside novels, starting with
+a one-novel pilot and keeping every piece of evidence for review.
+[Notebook](04-llm-finetuning-practice.ipynb)
+
+The staged evidence and hardware limits, without treating an incomplete run as a release success.
+[Theory notes](notes/04-llm-finetuning-practice-theory.md)
+
+## Running the notebooks
 
 Parts 1-3 select a CPU or CUDA profile. Part 4 has two explicit modes:
 
@@ -87,3 +125,16 @@ supports the bounded claim.
 | 2 | [`02-llm-finetuning-parameter-techniques.ipynb`](02-llm-finetuning-parameter-techniques.ipynb), **“Visualize the Low-Rank Correction”**: change only `adapter_rank`; measure adapter parameter count and percent | **Local measured mechanics:** rank changes trainable adapter size; it does not by itself prove response quality |
 | 3 | [`03-llm-finetuning-comparison-and-decision.ipynb`](03-llm-finetuning-comparison-and-decision.ipynb), **“Execute the contract before pointing it at a real candidate”**: change only fixture `p95_latency_ms` from `900` to `1600`; measure the gate decision | **Local fixture:** the control plane fails a ceiling; the synthetic number is not candidate capability evidence |
 | 4 | [`04-llm-finetuning-practice.ipynb`](04-llm-finetuning-practice.ipynb), **“Stage 1 — Environment and split audit”**: change only `SAVE_STEPS` from `25` to `20`; measure the audited checkpoint schedule | **Local measured mechanics:** cadence changes selection opportunities; preflight does not prove model improvement or CUDA behavior |
+
+## Folders
+
+Handwritten theory notes, one per notebook.
+[notes/](notes/)
+
+Diagrams, handwritten theory sketches, and animations shown in the lessons and notes.
+[images/](images/)
+
+Committed teaching checkpoints the notebooks can load instead of retraining: a LoRA instruction
+adapter, a DPO preference adapter, and a full fine-tuning config whose weights are stored with
+Git LFS. Each adapter has its own README.
+[checkpoints/](checkpoints/)

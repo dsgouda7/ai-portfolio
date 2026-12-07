@@ -1,7 +1,5 @@
 # Transformer-focused returning-reader route
 
-**Contents:** [one-line map of this directory](CONTENTS.md)
-
 This is an **optional, derived shortcut**, not a replacement for the [canonical Stage 04 route](../README.md). Use it when token IDs, learned vector lookups, recurrence, separate reader/writer roles, and practice with correct previous target tokens are already familiar. The canonical route stays the authoritative one-stop explanation, including its prerequisite recap.
 
 You start with `the cat sat on the mat`. Its vectors identify tokens but cannot yet exchange information or tell first from last. You then build a complete block, stop it from reading future answers, and let a writer look back at a separate source. Integer reversal makes those source addresses visible without changing tokenizers.

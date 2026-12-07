@@ -17,11 +17,11 @@ CHAPTER_DIR = next(
     folder for folder in (
         Path.cwd(), Path.cwd().parent,
         Path.cwd() / "learning" / "03-language-model-foundations" / "03-language-models",
-    ) if (folder / "language_data.py").is_file()
+    ) if (folder / "lib" / "language_data.py").is_file()
 )
 if str(CHAPTER_DIR) not in sys.path:
     sys.path.insert(0, str(CHAPTER_DIR))
-from language_data import CAT_SENTENCE, CAT_WORDS, CAT_FAMILY_WORDS
+from lib.language_data import CAT_SENTENCE, CAT_WORDS, CAT_FAMILY_WORDS
 random.seed(17); np.random.seed(17); torch.manual_seed(17)
 torch.set_num_threads(1)
 started = time.perf_counter()
@@ -77,7 +77,7 @@ for length in range(2,9):
     train[length]=torch.tensor(rows[:count]); test[length]=torch.tensor(rows[count:])
 
 # %% Worked details: Original split construction and frozen-corpus check
-from encoder_decoder_example import load_cat_corpus
+from lib.encoder_decoder_example import load_cat_corpus
 
 frozen_corpus = load_cat_corpus()
 for split_name, generated_split in (("train", train), ("test", test)):
@@ -568,7 +568,7 @@ print(f"Elapsed CPU wall time: {time.perf_counter() - started:.1f}s")
 
 # %% 8. Keep the reading/writing job inside the model, not the trainer
 from copy import deepcopy
-from language_model import TrainableLanguageModel
+from lib.language_model import TrainableLanguageModel
 from torch.utils.data import DataLoader, TensorDataset
 
 

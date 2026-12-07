@@ -1,7 +1,5 @@
 # Chapter 07 — MCP and Agent Interoperability
 
-**Contents:** [one-line map of this directory](CONTENTS.md)
-
 **Failure being repaired:** N-by-M adapters hide capability and schema drift, so an old client shape can reach an incompatible provider.
 
 **Prerequisites:** [Chapter 06](../06-safety-human-control-and-governance/README.md), Chapter 00 tool contracts, and client/server lifecycle basics.
@@ -20,4 +18,9 @@
 
 **Previous:** [Chapter 06 — Safety, Human Control, and Governance](../06-safety-human-control-and-governance/README.md) · **Next:** [Chapter 08 — Multi-Agent Coordination](../08-multi-agent-communication-and-coordination/README.md)
 
-[Open the notebook](07-mcp-and-agent-interoperability.ipynb)
+## In this folder
+
+The lesson notebook. Discover tool capabilities and reject incompatible message shapes before a client reaches the wrong provider. Run it top to bottom; its proof cells check the required evidence listed above.
+[Notebook](07-mcp-and-agent-interoperability.ipynb)
+
+Shared OrderFlow fixtures and deterministic test doubles used by this notebook live in the track-level [lib/](../lib/) package.

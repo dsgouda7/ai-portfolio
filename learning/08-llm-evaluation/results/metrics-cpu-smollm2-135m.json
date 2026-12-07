@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "evidence": "Local measured; four visible teaching cases, not a sealed quality benchmark.",
-  "created_at_utc": "2026-11-18T19:40:56.610431+00:00",
+  "created_at_utc": "2026-12-07T20:43:22.938507+00:00",
   "dataset_sha256": "d9b53f756ccfee454ef0a349c2773848c76ea0cf5da3102bfabd028fde188859",
   "test_ids": [
     "pendant",
@@ -69,7 +69,7 @@
     "device": "cpu",
     "dtype": "float32",
     "threads": 4,
-    "seconds": 12.479713200125843,
+    "seconds": 21.448323899996467,
     "python": "3.12.10",
     "packages": {
       "torch": "2.13.0",
@@ -81,7 +81,7 @@
       "bert-score": "0.3.13"
     }
   },
-  "code_sha256": "dc42198b6f66ea4125890897bed5b1468988c8509312d77318ee4ffe80eab496",
+  "code_sha256": "62b00df6c24300d66fe9d8001f0b0c5f048f0b1575dcb152b8c075e60e6e8cb7",
   "fixture_code_sha256": "fdddf77841f7a2dd3356a3dde9f0af2b5d10b409bd44ccc3060868afea10b83e",
   "items": [
     {
@@ -93,7 +93,7 @@
       "prompt": "<|im_start|>system\nAnswer the question using only the supplied context. Use one short sentence. If the context does not answer it, say that you cannot tell.<|im_end|>\n<|im_start|>user\nContext: Inside the pendant, Mei-Lin finds a letter proving her lineage and restoring her claim to the family trade route.\nQuestion: Why does Mei-Lin keep the pendant?<|im_end|>\n<|im_start|>assistant\n",
       "answer": "Mei-Lin keeps the pendant because she believes it will help her prove her lineage and restore her claim to the family trade route.",
       "generated_tokens": 29,
-      "generation_seconds": 1.4572332999669015,
+      "generation_seconds": 2.761849799891934,
       "reference_nll_sum": 36.21207797527313,
       "reference_tokens": 21,
       "reference_ppl": 5.609068514145898,
@@ -121,7 +121,7 @@
       "prompt": "<|im_start|>system\nAnswer the question using only the supplied context. Use one short sentence. If the context does not answer it, say that you cannot tell.<|im_end|>\n<|im_start|>user\nContext: Elena Marchetti was longlisted for the Booker Prize in 2019.\nQuestion: What recognition did Elena Marchetti receive in 2019?<|im_end|>\n<|im_start|>assistant\n",
       "answer": "Elena Marchetti received recognition in 2019 for her book \"The Lost City of the Ancients\" which won the Booker Prize.",
       "generated_tokens": 33,
-      "generation_seconds": 1.5952376001514494,
+      "generation_seconds": 2.7008674000389874,
       "reference_nll_sum": 9.730993509292603,
       "reference_tokens": 20,
       "reference_ppl": 1.6266939042368018,
@@ -149,7 +149,7 @@
       "prompt": "<|im_start|>system\nAnswer the question using only the supplied context. Use one short sentence. If the context does not answer it, say that you cannot tell.<|im_end|>\n<|im_start|>user\nContext: ReAct interleaves thought and action steps and can call tools such as search or a calculator.\nQuestion: How does ReAct combine reasoning and acting?<|im_end|>\n<|im_start|>assistant\n",
       "answer": "ReAct combines reasoning and acting by using tools like search and a calculator to help users evaluate and make decisions.",
       "generated_tokens": 23,
-      "generation_seconds": 1.1244328001048416,
+      "generation_seconds": 1.8763709000777453,
       "reference_nll_sum": 14.154899954795837,
       "reference_tokens": 18,
       "reference_ppl": 2.195441863495809,
@@ -177,7 +177,7 @@
       "prompt": "<|im_start|>system\nAnswer the question using only the supplied context. Use one short sentence. If the context does not answer it, say that you cannot tell.<|im_end|>\n<|im_start|>user\nContext: RIGHTS-17 requires a rights review before translated excerpts are licensed to an external publisher.\nQuestion: What does RIGHTS-17 require?<|im_end|>\n<|im_start|>assistant\n",
       "answer": "RIGHTS-17 requires a rights review before translating excerpts from a foreign language.",
       "generated_tokens": 19,
-      "generation_seconds": 1.0101414998061955,
+      "generation_seconds": 1.8415644000051543,
       "reference_nll_sum": 31.81684184074402,
       "reference_tokens": 17,
       "reference_ppl": 6.498549068857376,

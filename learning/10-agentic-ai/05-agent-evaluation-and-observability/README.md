@@ -1,7 +1,5 @@
 # Chapter 05 — Agent Evaluation and Observability
 
-**Contents:** [one-line map of this directory](CONTENTS.md)
-
 **Failure being repaired:** A successful final status hides a wrong route, a wrong tool argument, and where cost or latency accumulated.
 
 **Prerequisites:** [Chapter 04](../04-agentic-rag-and-self-correction/README.md), Stage 08 evaluation concepts, and the Stage 10 trace vocabulary.
@@ -18,4 +16,9 @@
 
 **Previous:** [Chapter 04 — Agentic RAG](../04-agentic-rag-and-self-correction/README.md) · **Next:** [Chapter 06 — Safety, Human Control, and Governance](../06-safety-human-control-and-governance/README.md)
 
-[Open the notebook](05-agent-evaluation-and-observability.ipynb)
+## In this folder
+
+The lesson notebook. Inspect the route, tool arguments, cost, and timing that a successful final status can hide. Run it top to bottom; its proof cells check the required evidence listed above.
+[Notebook](05-agent-evaluation-and-observability.ipynb)
+
+Shared OrderFlow fixtures and deterministic test doubles used by this notebook live in the track-level [lib/](../lib/) package.

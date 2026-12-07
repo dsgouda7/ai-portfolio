@@ -1,7 +1,5 @@
 # Chapter 02 — State, Context, and Memory
 
-**Contents:** [one-line map of this directory](CONTENTS.md)
-
 **Failure being repaired:** Prompt history overflows context, leaks facts across threads, and cannot restore a trustworthy run after restart.
 
 **Prerequisites:** [Chapter 01](../01-reasoning-planning-and-control/README.md), explicit terminal states, and basic serialization.
@@ -22,4 +20,9 @@
 
 **Previous:** [Chapter 01 — Reasoning, Planning, and Bounded Control](../01-reasoning-planning-and-control/README.md) · **Next:** [Chapter 02a — Skills](../02a-skills-discovery-composition-and-versioning/README.md)
 
-[Open the notebook](02-state-context-and-memory.ipynb)
+## In this folder
+
+The lesson notebook. Keep threads separate and restore trustworthy workflow state without treating the whole conversation as memory. Run it top to bottom; its proof cells check the required evidence listed above.
+[Notebook](02-state-context-and-memory.ipynb)
+
+Shared OrderFlow fixtures and deterministic test doubles used by this notebook live in the track-level [lib/](../lib/) package.

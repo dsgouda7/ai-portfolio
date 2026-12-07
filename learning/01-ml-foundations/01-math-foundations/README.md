@@ -8,7 +8,17 @@ Follow the launch arrow, freeze the velocity, add 28 exact constant-gravity move
 compare one precise aim with a cloud of imperfect attempts. The matrix example explicitly
 switches from physical state to illustrative features; neither set of weights is learned.
 
-**Prerequisite:** basic arithmetic. **Contents:** [lesson map](CONTENTS.md).
+**Prerequisite:** basic arithmetic.
+
+## What's here
+
+Use a football free kick to see how direction, change, repeated updates, and uncertainty
+become learning tools. Theory and experiments live together in this one notebook.
+[Notebook](math-foundations-for-ml.ipynb)
+
+Diagrams and animations of the kick, its gradient steps, and the matrix recipes, so the
+visual evidence is readable before you run anything.
+[images/](images/)
 
 ## Setup
 

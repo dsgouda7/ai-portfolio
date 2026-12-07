@@ -14,11 +14,11 @@ CHAPTER_DIR = next(
         Path(globals().get("__file__", globals().get("__vsc_ipynb_file__", ""))).resolve().parent,
         Path.cwd(),
         Path.cwd() / "learning" / "11-ai-infrastructure" / "07-inference-systems",
-    ) if (folder / "serving_experiments.py").is_file()
+    ) if (folder / "lib" / "serving_experiments.py").is_file()
 )
 if str(CHAPTER_DIR) not in sys.path:
     sys.path.insert(0, str(CHAPTER_DIR))
-import serving_experiments as lab
+from lib import serving_experiments as lab
 
 # %% serving-preflight
 environment = lab.require_gpu_environment()

@@ -1,6 +1,7 @@
 # Stage 07: Retrieval-Augmented Generation
 
-**Contents:** [one-line map of this directory](CONTENTS.md)
+Give each answer permitted source evidence, and when an answer goes wrong, find out
+whether the search or the answer-writing step is to blame.
 
 **Previous:** [Stage 06 · LLM Fine-Tuning](../06-llm-finetuning/README.md)
 
@@ -20,15 +21,43 @@ question. One cannot substitute for the other.
 | Same model, oracle context | Supplying the labeled gold passage repairs the answer | The oracle-context gain localizes the bottleneck to retrieval; it is diagnostic evidence, not a deployable retrieval strategy |
 | Same model, oracle context, no repair | The answer stays unsupported or incorrect | Retrieval was not the controlling defect; inspect context use, answer construction, or the evaluator |
 
+## Setup
+
+Creates this chapter's `.venv`, installs the packages and registers the `learning-07-rag`
+notebook kernel, then assigns that kernel to all three notebooks. Run once, then pick that kernel.
+[setup.ps1](setup.ps1) (Windows) · [setup.sh](setup.sh) (Linux/macOS) · [requirements.txt](requirements.txt)
+
+## Main lessons, in order
+
 This three-notebook sequence separates retrieval theory, pipeline implementation, and
 retriever-versus-generator failure localization.
 
-1. [Hybrid Retrieval Theory](01a-hybrid-retrieval-theory.ipynb) ·
-   [Theory notes](01-hybrid-retrieval-theory.md)
-2. [Hybrid Retrieval PyTorch Lab](01b-hybrid-retrieval-lab.ipynb) ·
-   [Shared theory notes](01-hybrid-retrieval-theory.md)
-3. [RAG Failure Localization and Evaluation](02-rag-failure-localization-and-evaluation.ipynb) ·
-   [Theory notes](02-rag-failure-localization-and-evaluation-theory.md)
+### 01A — When one search signal lies
+
+Matching words and matching meaning each miss useful passages in different ways. Shows where
+each one fails, then combines their result lists so one signal covers the other's blind spot.
+[Notebook](01a-hybrid-retrieval-theory.ipynb)
+
+### 01B — Build the authorized search pipeline in PyTorch
+
+Builds a two-signal search pipeline, combines result ranks, reorders the best candidates, and
+enforces which passages the caller is allowed to see before anything reaches an answer.
+[Notebook](01b-hybrid-retrieval-lab.ipynb)
+
+Short handwritten notes shared by 01A and 01B: how to combine search signals without confusing
+"relevant" with "allowed to read".
+[Theory notes](notes/01-hybrid-retrieval-theory.md)
+
+### 02 — Which step caused the bad answer?
+
+Hands the model the known-good passage to tell a search failure apart from an answer-writing
+failure, and keeps one evidence record per question for the next stage.
+[Notebook](02-rag-failure-localization-and-evaluation.ipynb)
+
+How swapping in controlled sources points to the layer responsible for a bad answer.
+[Theory notes](notes/02-rag-failure-localization-and-evaluation-theory.md)
+
+There are no optional lessons in this chapter.
 
 The theory notebook owns lexical-versus-dense failures, RRF intuition, candidate ceilings,
 Recall@K/MRR, authorization ordering, and support boundaries. The lab owns the PyTorch encoder,
@@ -50,13 +79,15 @@ Do not hand Stage 08 one blended "RAG score." Preserve the causal chain:
 Healthy downstream signals cannot average away a broken upstream link. Stage 08 turns these
 per-query records into versioned evaluators and decision thresholds.
 
-`rag_shared.py` centralizes deterministic fixtures, tokenization, seeding, and the shared teaching
-caveat. The notebooks keep each teaching mechanism visible rather than hiding the pipeline behind
-an end-to-end helper.
+## Code layout
 
-Run `setup.ps1` on Windows or `setup.sh` on Linux/macOS; either script creates this chapter's
-`.venv`, installs `requirements.txt`, registers its Jupyter kernel, and assigns that kernel to all
-three notebooks.
+The small fixed set of policy passages and test questions, word splitting, seeding, and the
+shared teaching caveat used by all three notebooks. The notebooks keep each teaching mechanism
+visible rather than hiding the pipeline behind an end-to-end helper.
+[lib/rag_shared.py](lib/rag_shared.py)
+
+Diagrams and animations shown in the lessons and notes.
+[images/](images/)
 
 ## Continue Into Operations
 

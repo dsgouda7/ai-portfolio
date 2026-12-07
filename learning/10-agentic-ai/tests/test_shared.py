@@ -10,7 +10,7 @@ TRACK_DIR = Path(__file__).resolve().parents[1]
 if str(TRACK_DIR) not in sys.path:
     sys.path.insert(0, str(TRACK_DIR))
 
-from shared import (
+from lib import (
     APPROVAL_POLICY,
     DeterministicModel,
     IdempotentPurchaseService,

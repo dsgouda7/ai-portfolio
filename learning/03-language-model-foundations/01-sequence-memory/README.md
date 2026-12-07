@@ -1,31 +1,311 @@
 # Chapter 01: Sequence Memory
 
-**Contents:** [directory map](CONTENTS.md)
+How can an opening clue still matter at the end of a sequence? This chapter
+follows one short piano phrase, `D3 A3 D4`, from a running notecard (RNN),
+through why its training signal fades, to memory cells that protect what they
+carry (LSTM and GRU), and then fits all three on the same original music.
 
-How can an opening clue still matter at the end of a sequence?
-Start after [Stage 02 — PyTorch Foundations](../../02-pytorch-foundations/README.md).
+**Before this:** [Stage 02 — PyTorch Foundations](../../02-pytorch-foundations/README.md).
+**After this:** [Chapter 02 — Tokenization and Embeddings](../02-tokenization-and-embeddings/README.md).
 
-## Read in order
+## Setup
 
-1. [01A — Sequence Memory Theory](01A-sequence-memory-theory.ipynb) ·
-   [handwritten notes](01A-sequence-memory-theory.md) — Follow ordered notes,
-   backward feedback, the LSTM's animated data/control flow and GRU by contrast, then fit all three
-   models on the same original musical phrases. The main notebook has exactly
-   six teaching code blocks: three reusable models and three musical applications.
-   Its actual before/after predictions are playable without rerunning training.
-2. [01B — Sequence Memory PyTorch Lab](01B-sequence-memory-pytorch-lab.ipynb) — Train
-   forecasting and token models with packed batches, padding-aware loss, and causal checks.
-3. [01C — Cinematic Piano Memory](01C-cinematic-piano-memory.ipynb) — Hear and measure
-   the same memory question in one original piano phrase played in two keys.
-   Change only its opening cue and inspect the ending.
+Creates a chapter `.venv`, installs the packages and registers the
+`stage03-language-model-01-sequence-memory` notebook kernel. Run once from this
+directory, then pick that kernel.
+[setup.ps1](setup.ps1) (Windows) · [setup.sh](setup.sh) (Linux/macOS) · [requirements.txt](requirements.txt)
 
-**Optional closer look:** [01A1 — Worked details](01A1-sequence-memory-worked-details.ipynb)
-retains the original complete calculations, one-variable code checks, detailed
-pictures, old replays and two-opening echo experiment. It has its own plain-English
-reading guide, the same running example, and a fresh-kernel setup. No images or
-unique explanations were deleted to shorten the main route.
+## Main lessons, in order
 
-## What changed in the main route
+### 01A — Sequence Memory Theory
+
+Why can't counting notes predict an answer that depends on the first note? Follows
+ordered notes, backward feedback and fading guidance into the LSTM's animated
+data/control flow and GRU by contrast, then fits RNN, LSTM and GRU on the same
+original musical phrases. Its before/after predictions play without retraining.
+[Notebook](01A-sequence-memory-theory.ipynb)
+
+Useful jumps: the [fourth-note puzzle](01A-sequence-memory-theory.ipynb#memory-challenge),
+the [complete LSTM read](01A-sequence-memory-theory.ipynb#lstm-complete-read),
+[GRU by contrast](01A-sequence-memory-theory.ipynb#gru-hidden-state-mechanics), the
+[three-case gradient lesson](01A-sequence-memory-theory.ipynb#rnn-gradient-microscope)
+and the closing [memory-design cheat sheet](01A-sequence-memory-theory.ipynb#sequence-memory-cheat-code).
+
+The same story as short handwritten-style prose, without code: why running memory
+forgets and how gates keep useful signals alive.
+[Theory notes](notes/01A-sequence-memory-theory.md)
+
+### 01B — Sequence Memory PyTorch Lab
+
+Can a reader stop at the last real note, ignore blank answers and guess without
+peeking ahead? Trains a forecasting LSTM and a note-prediction LSTM with shifted
+note pairs, packed batches, padding-aware loss and a future-edit causal check.
+[Notebook](01B-sequence-memory-pytorch-lab.ipynb)
+
+### 01C — Cinematic Piano Memory
+
+Fits one original piano phrase played in two keys, swaps only the opening cue, and
+lets you hear and measure what happens at the ending.
+[Notebook](01C-cinematic-piano-memory.ipynb)
+
+## Optional closer look
+
+### 01A1 — Worked details
+
+Not another required lesson. Keeps the complete original arithmetic, one-variable
+code checks, detailed pictures, saved replays and the two-opening echo experiment,
+in teaching order, with its own plain-English reading guide and fresh-kernel setup.
+[Notebook](01A1-sequence-memory-worked-details.ipynb)
+
+## Visuals
+
+Every picture and player lives in [images/](images/). The main ones, with the code
+that records them and the checks that keep them honest:
+
+- **LSTM forward walkthrough** — automatic playback of each gate's job, how c and h are
+  made, h-only predictions and SHOW=0 without erasing c.
+  [GIF](images/01a-lstm-forward-walkthrough.gif) · [static read](images/01a-lstm-forward-walkthrough.png) ·
+  [interactive version in 01A1](01A1-sequence-memory-worked-details.ipynb#lstm-complete-read) ·
+  [recorder](scripts/lstm_forward_flow.py) · [checks](tests/test_lstm_forward_flow.py)
+- **GRU forward walkthrough** — the separate KEEP and RESET/proposal routes, the
+  complementary WRITE and the single h carried onward.
+  [GIF](images/01a-gru-forward-walkthrough.gif) · [static map](images/01a-gru-forward-walkthrough.png) ·
+  [recorder](scripts/gru_forward_flow.py) · [checks](tests/test_gru_layer_flow.py)
+- **Full LSTM and GRU boards** — all three notes and saved states on one board during
+  forward and backward inspection, from real autograd values.
+  [LSTM board](01A1-sequence-memory-worked-details.ipynb#lstm-fixed-board-details) ·
+  [GRU board](01A1-sequence-memory-worked-details.ipynb#gru-forward-details) ·
+  [recorder](lib/gated_sequence_storyboards.py) · [checks](tests/test_gated_sequence_storyboards.py)
+- **Saved-card backprop replay** — inspect h3, h2, h1 before one shared-weight update,
+  with and without a detach boundary.
+  [Player](images/01a-backprop-saved-cards.html) · [storyboard](images/01a-backprop-saved-cards.png) ·
+  [recorder](lib/backprop_memory_flow.py) · [checks](tests/test_backprop_memory_flow.py)
+- **Numerical notecard** — the actual D4 input, shared weights, incoming h2 and new h3.
+  [Close-up](images/01a-rnn-notecard-closeup.png) · [studio renderer](lib/sequence_studio.py)
+- **Gradient-to-memory evidence** — saturation, fading/growing feedback, clipping, the
+  unsquashed total, and protected LSTM c and GRU h routes.
+  [Soft-squeeze curve](images/01a-tanh-saturation.png) · [probes](lib/gradient_memory.py) ·
+  [checks](tests/test_gradient_memory.py)
+- **Three-case gradient player** — stable, exploding and vanishing feedback from the same
+  six calculations.
+  [Player](images/01a-gradient-three-cases.html) · [snapshot](images/01a-gradient-three-cases.png) ·
+  [generator](lib/gradient_cases.py) · [shared RNN probe](lib/error_feedback_flow.py) ·
+  [checks](tests/test_gradient_cases.py)
+- **What a gradient means** — the [short bridge in 01A](01A-sequence-memory-theory.ipynb#gradient-what-if)
+  and the [two-copy check in 01A1](01A1-sequence-memory-worked-details.ipynb#memory-nudge-visual).
+  [Recorder](scripts/gradient_what_if.py)
+- **Loss-to-weight proofs** — the older handwritten chain-rule sheets, checked against
+  autograd and finite differences.
+  [Discovery](images/01a-rnn-gradient-discovery.png) · [longer chain](images/01a-rnn-gradient-chain.png) ·
+  [recorder](scripts/gradient_discovery.py) · [checks](tests/test_gradient_discovery.py) ·
+  [vector/head/bias detail](01A1-sequence-memory-worked-details.ipynb#vector-backprop) ·
+  [numerical checks](tests/test_rnn_gradients.py)
+- **Handwritten paper** — the shared white-paper style for calculation players.
+  [Renderer](lib/handwritten_notes.py) · [paper prompt](images/01a-handwritten-notes-prompts.json) ·
+  [font license](images/kalam/OFL.txt)
+- **LSTM/GRU gate flows** — matching animations and static captures from the lesson's
+  recorded arithmetic. [Generator](lib/memory_gate_flows.py) · [checks](tests/test_memory_gate_flows.py)
+- **One-token layers** — open the input/state projections of one GRU or LSTM layer.
+  [GRU](images/01a-gru-token-layer-flow.html) · [GRU recorder](lib/gru_layer_flow.py) ·
+  [checks](tests/test_gru_layer_flow.py) · [LSTM](images/01a-lstm-token-layer-flow.html) ·
+  [LSTM recorder](lib/lstm_layer_flow.py) · [checks](tests/test_lstm_layer_flow.py)
+- **LSTM state roles** — c as one evolving numeric workspace, then one full two-state step.
+  [Timeline](images/01a-lstm-cell-vs-hidden.png) · [two-state step](images/01a-lstm-two-state-step.png) ·
+  [illustrated forward pass](images/01a-lstm-forward-illustrated.png) ·
+  [probes](lib/lstm_state_roles.py) · [checks](tests/test_lstm_state_roles.py)
+- **Audible walkthroughs** — fit the same delayed echo, hear actual guesses and erase the
+  opening memory. [LSTM](images/01a-musical-lstm-memory.html) · [GRU](images/01a-musical-gru-memory.html) ·
+  [experiment and exporter](lib/musical_memory.py) · [checks](tests/test_musical_memory.py)
+- **Shared music experiment** — three reusable models, the same whole-phrase split and
+  budget, and playable held-out continuations.
+  [Code](lib/sequence_music_comparison.py) · [checks](tests/test_sequence_music_comparison.py)
+- **Memory versus attention** — one final summary versus looking back at source positions.
+  [Diagram](images/01a-memory-vs-attention.png)
+- **Motion graphics** — staged memory cards, gate meters and measured label spacing.
+  [Renderer](lib/memory_visuals.py) · [checks](tests/test_memory_visuals.py)
+
+## Code layout
+
+Helpers imported by the notebooks live in [lib/](lib/) and are imported as
+`from lib.sequence_helpers import seed_everything`. The notebooks keep this chapter
+directory on `sys.path`, so they work from here or from the repository root.
+
+- [lib/sequence_helpers.py](lib/sequence_helpers.py) — seeding, parameter counts and the
+  ordinary optimizer step shared by 01B and 01C.
+- [lib/sequence_music_comparison.py](lib/sequence_music_comparison.py) — the original music
+  data and the shared RNN/LSTM/GRU experiment used by 01A.
+- [lib/musical_memory.py](lib/musical_memory.py), [lib/notebook_replays.py](lib/notebook_replays.py) —
+  audio panels for 01A1 and the code that embeds saved players in the notebooks.
+- The recorders behind the saved visuals: [backprop_memory_flow](lib/backprop_memory_flow.py),
+  [error_feedback_flow](lib/error_feedback_flow.py), [gradient_cases](lib/gradient_cases.py),
+  [gradient_memory](lib/gradient_memory.py), [gated_sequence_storyboards](lib/gated_sequence_storyboards.py),
+  [gru_layer_flow](lib/gru_layer_flow.py), [lstm_layer_flow](lib/lstm_layer_flow.py),
+  [lstm_state_roles](lib/lstm_state_roles.py), [memory_gate_flows](lib/memory_gate_flows.py),
+  [memory_visuals](lib/memory_visuals.py), [sequence_studio](lib/sequence_studio.py) and
+  [handwritten_notes](lib/handwritten_notes.py).
+
+[scripts/](scripts/) holds image builders that only run from the command line:
+[generate_memory_diagrams.py](scripts/generate_memory_diagrams.py),
+[gradient_discovery.py](scripts/gradient_discovery.py),
+[gradient_what_if.py](scripts/gradient_what_if.py),
+[lstm_forward_flow.py](scripts/lstm_forward_flow.py) and
+[gru_forward_flow.py](scripts/gru_forward_flow.py).
+
+[tests/](tests/) holds the offline checks that the lessons, helpers and saved visuals
+stay correct. Run them all from this directory:
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s tests -t .
+.\.venv\Scripts\python.exe -m pytest tests\test_gated_sequence_storyboards.py
+```
+
+The second command covers the one pytest-style file, which plain `unittest` skips.
+
+## Folders
+
+Diagrams, animations, players, audio and measured results shown in the lessons.
+[images/](images/)
+
+Short prose companions to the notebooks. [notes/](notes/)
+
+## Running the notebooks
+
+Run each notebook from a fresh kernel. They share readable
+[helpers](lib/sequence_helpers.py), not live notebook state.
+Small CPU examples use one PyTorch thread to avoid spending more time scheduling than learning.
+
+01A's saved visuals require no training run: static diagrams and GIF fallbacks
+are notebook attachments, and nine saved HTML players appear beside their
+explanations. **Trust the notebook outputs** to use interactive HTML; viewers
+that block scripts or frames can use the PNG/GIF fallbacks. The short hidden
+display cells only read saved players, not generate images or animations.
+The three-case gradient player and LSTM forward walkthrough are Markdown
+HTML, not empty Python cells.
+VS Code renders these widgets in a trusted workspace; untrusted renderers retain
+the static figures and comparisons. The shared exporter refreshes their embedded HTML.
+Rerun setup and the recorded-player display cells to reload those players without training.
+**Run All** from a fresh kernel for the learning experiments and training;
+the setup supports both repository-root and chapter working directories.
+Rerunning 01A's setup reloads its local musical helper, so an existing kernel
+does not keep an older copy missing newly added audio functions.
+The first recurrent-reader cell also reloads its backprop helper before
+importing the shared note-head weights. After helper edits, rerun that cell
+to refresh a cached module without restarting the kernel.
+Changing an experiment changes its printed evidence, not the saved default captures.
+Sound starts only after clicking an embedded player's native audio Play button. All replays
+are offline, use visible text buttons rather than an external icon font, fit narrow
+output panes, and show an initial image or static tracker readout when scripts are disabled.
+
+## Rebuild the illustrations
+
+The [local diagram generator](scripts/generate_memory_diagrams.py) uses Matplotlib only:
+no image service, credentials, or network calls. From this chapter directory:
+
+```powershell
+.\.venv\Scripts\python.exe .\scripts\generate_memory_diagrams.py
+```
+
+The pictures are intuition sketches, not fabricated training results. 01A's saved
+curves and animations are rebuilt externally from its measured computations;
+its musical exporter saves actual prediction audio. The later piano notebook
+computes its own audio and key-cue intervention.
+The piano experiment fits both key versions; it does not test composing or unseen-key quality.
+
+Rebuild the measured gate-flow captures from the notebook's recorded updates. Helpers in
+`lib/` run as modules (`-m lib.name`); builders in `scripts/` run as files:
+
+```powershell
+.\.venv\Scripts\python.exe .\scripts\gradient_discovery.py
+.\.venv\Scripts\python.exe -m lib.memory_gate_flows
+.\.venv\Scripts\python.exe -m lib.backprop_memory_flow
+.\.venv\Scripts\python.exe -m lib.gradient_memory
+.\.venv\Scripts\python.exe -m lib.gradient_cases
+.\.venv\Scripts\python.exe -m lib.lstm_state_roles
+.\.venv\Scripts\python.exe -m lib.lstm_layer_flow
+.\.venv\Scripts\python.exe .\scripts\lstm_forward_flow.py
+.\.venv\Scripts\python.exe .\scripts\gru_forward_flow.py
+.\.venv\Scripts\python.exe -m lib.musical_memory
+.\.venv\Scripts\python.exe -m unittest tests.test_memory_gate_flows tests.test_musical_memory tests.test_gru_layer_flow tests.test_lstm_layer_flow -v
+.\.venv\Scripts\python.exe -m unittest tests.test_memory_visuals -v
+.\.venv\Scripts\python.exe -m unittest tests.test_notebook_replays -v
+.\.venv\Scripts\python.exe -m unittest tests.test_backprop_memory_flow -v
+.\.venv\Scripts\python.exe -m unittest tests.test_lstm_state_roles -v
+.\.venv\Scripts\python.exe -m unittest tests.test_gradient_memory -v
+.\.venv\Scripts\python.exe -m unittest tests.test_error_feedback_flow -v
+.\.venv\Scripts\python.exe -m unittest tests.test_lstm_forward_flow -v
+.\.venv\Scripts\python.exe -m unittest tests.test_rnn_gradients tests.test_gradient_discovery -v
+.\.venv\Scripts\python.exe -m unittest tests.test_gradient_cases -v
+```
+
+The proof exporter uses the bundled **Kalam** font; viewing
+the embedded PNGs needs no installed font. Run it before the gate-flow
+exporter, which refreshes the notebook's image attachments. The equations
+are rendered by Matplotlib, not an image model;
+the aligned calculation rows reuse that notation for actual measured values.
+
+The gate-flow generator saves feedback-decay, LSTM-state and retention-comparison
+charts alongside the paired gate replays. It uses the same recorded arithmetic as
+the lesson and adds source fingerprints; it never trains a model. The musical
+generator trains both tiny cue-echo models and exports measured guesses and state
+arithmetic, audio, and playback timing with provenance metadata. Neither downloads data.
+The backprop exporter refreshes only its own captures and marked player.
+The other explicit exporters refresh notebook PNG/GIF attachments and the nine marked
+HTML-player embeds. They preserve learning prose/code, experiment outputs,
+and unrelated metadata. Player snapshots include source/output hashes so a
+rebuild refreshes changed saved players rather than leaving stale HTML.
+The gradient exporter rebuilds its five measured figures and the quiet
+section-2 storyboard without changing model weights or running the echo
+trainer. It refreshes only its notebook image attachments while preserving
+experiment sources, outputs and players. Viewing the
+saved notebook requires no separate image files.
+The [three-case generator](lib/gradient_cases.py) records its values through
+[the shared RNN probe](lib/error_feedback_flow.py). Edit the generator, not the
+generated HTML. Run it before refreshing embeds. It records real forward,
+backward and optimizer calculations, not a training curve. The previous
+slider exporter remains standalone for regression checks; it is not embedded.
+To regenerate only the artwork with MAI-Image-2.6 and your Azure CLI sign-in:
+
+```powershell
+.\.venv\Scripts\python.exe ..\03-language-models\generate_illustrations.py --manifest .\images\01a-gradient-card-prompts.json --only 01a-gradient-memory-card.png --force
+```
+
+The [prompt manifest](images/01a-gradient-card-prompts.json) records the intended
+card surface and prohibits generated numbers. Regenerate the player and
+notebook embed afterward.
+The [LSTM forward recorder](scripts/lstm_forward_flow.py) reuses the lesson's native
+initialization, note codes and existing gate recorder; it does not change any
+older captures. Its [MAI manifest](images/01a-lstm-forward-prompts.json) keeps
+the source image and reviewed crop boxes. To regenerate that source art:
+
+```powershell
+.\.venv\Scripts\python.exe ..\03-language-models\generate_illustrations.py --manifest .\images\01a-lstm-forward-prompts.json --only 01a-lstm-state-objects.png --force
+```
+
+Inspect the two object crops after regeneration, then rerun the forward
+recorder and refresh its marked notebook embed. Viewing/rebuilding its saved
+player uses no model service.
+The gate exporter also rebuilds the one-token layer replay using the shared
+[GRU layer recorder/renderer](lib/gru_layer_flow.py), which the encoder/decoder preview
+reuses for the same cell rule with learned word profiles.
+The [LSTM recorder/exporter](lib/lstm_layer_flow.py) separately verifies the native
+(h, c) contract and builds the LSTM close-up plus conceptual attention-access
+diagram. Musical provenance fingerprints cover both the experiment and this
+LSTM recorder.
+The shared [motion-graphics renderer](lib/memory_visuals.py) uses the recorded
+values from those helpers. [Spacing checks](tests/test_memory_visuals.py) enforce
+contained text, non-overlapping labels, readable type, and connectors that do
+not cross text. No cloud image model is required to rebuild these graphics.
+
+## Design notes
+
+These notes record why the lessons look the way they do and how the saved media are
+maintained. They are reference material, not extra required reading.
+
+The main 01A notebook has exactly six teaching code blocks: three reusable models
+and three musical applications. The optional 01A1 companion uses the same running
+example; no images or unique explanations were deleted to shorten the main route.
+
+### What changed in the main route
 
 The main explanations establish **why** a mechanism is needed before its
 metaphor or implementation: counts cannot choose different required answers,
@@ -66,7 +346,7 @@ Their full numerical substitutions are preserved in the
 [worked-details audits](01A1-sequence-memory-worked-details.ipynb#loss-to-weight-worked-audit),
 alongside the original memory-design explanation. The larger proof PNGs are
 linked from there rather than copied again into the asset-rich companion.
-Their [recorder/exporter](gradient_discovery.py) still verifies the numbers
+Their [recorder/exporter](scripts/gradient_discovery.py) still verifies the numbers
 with autograd and finite differences and rebuilds those older proof sheets.
 
 Section 9 is a [quick memory-design cheat sheet](01A-sequence-memory-theory.ipynb#sequence-memory-cheat-code):
@@ -75,7 +355,7 @@ names the earlier drawback it addresses and the control it trades away.
 [System boundaries and the scope ledger](01A1-sequence-memory-worked-details.ipynb#sequence-memory-reference)
 stay in the optional worked-details route.
 
-### Handwritten calculation panels
+#### Handwritten calculation panels
 
 The [three-case gradient player](images/01a-gradient-three-cases.html) remains
 an optional [worked-details reference](01A1-sequence-memory-worked-details.ipynb#rnn-gradient-microscope),
@@ -117,7 +397,7 @@ remain available separately.
 
 For the calculation players,
 [MAI-Image-2.6 generated the blank paper](images/01a-handwritten-notes-prompts.json),
-not their mathematical content. The [shared renderer](handwritten_notes.py)
+not their mathematical content. The [shared renderer](lib/handwritten_notes.py)
 embeds the paper and the [Kalam handwriting font](images/kalam/OFL.txt) directly
 in each offline player. Equations and substituted numbers still come from
 the recorded calculations, with expandable exact text and full traces.
@@ -132,11 +412,11 @@ against autograd. The first page's misspelled footer was proofread locally
 with the bundled handwriting font; its mathematical content was not altered.
 The manifest records that correction and the calculated-number provenance.
 Regenerate these pages only intentionally with the
-[existing image generator](../03-language-models/generate_illustrations.py),
+[existing image generator](../03-language-models/scripts/generate_illustrations.py),
 then check the text and refresh their notebook attachments.
 
-Rebuild the calculation players with `gradient_cases.py` and
-`gated_sequence_storyboards.py`, then refresh their notebook embeds using
+Rebuild the calculation players with `python -m lib.gradient_cases` and
+`python -m lib.gated_sequence_storyboards`, then refresh their notebook embeds using
 the existing replay helper. The older blank-paper manifest changes only
 the players' paper surface, not the new full-page illustrations.
 
@@ -144,10 +424,10 @@ The optional [full LSTM board](01A1-sequence-memory-worked-details.ipynb#lstm-fi
 and [GRU](images/01a-gru-sequence-storyboard.html) keep all three note columns
 and saved states on one board during forward and backward inspection. The active
 arithmetic is also shown in full-sized text outside the drawing. Static boards
-remain available without JavaScript. Their [recorder](gated_sequence_storyboards.py)
+remain available without JavaScript. Their [recorder](lib/gated_sequence_storyboards.py)
 uses actual PyTorch/autograd values, not invented animation intermediates.
 
-The [shared music experiment](sequence_music_comparison.py) uses 384 original
+The [shared music experiment](lib/sequence_music_comparison.py) uses 384 original
 32-event phrases, a fixed 307/77 whole-phrase split and the same settings for
 RNN, LSTM and GRU. Each uses 48 memory numbers and 320 updates; parameter counts
 still differ. Saved panels show the reference, initial guesses and trained guesses
@@ -159,12 +439,12 @@ The main GRU explanation separates an ordinary RNN's remixed h from a GRU's
 per-number kept/written blend. It uses a taped-off-whiteboard picture in words,
 not the misleading claim that LSTM's c and h were simply merged.
 
-[Main/companion checks](test_sequence_notebook_flow.py) verify the main LSTM
+[Main/companion checks](tests/test_sequence_notebook_flow.py) verify the main LSTM
 and GRU GIFs with companion-only interactive replays, six-block
 contract, that training uses the classes actually shown, shared comparison data,
 saved playable results and the retained worked route.
 
-## Worked-details reference and media maintenance
+### Worked-details reference and media maintenance
 
 The remaining detailed descriptions refer to the preserved **01A1 companion**.
 Its original part numbers and measured examples remain available; they are not
@@ -202,7 +482,7 @@ The [illustrated LSTM forward pass](images/01a-lstm-forward-illustrated.png)
 replaces the introductory hand-controlled code block. One D4 step shows
 KEEP/WRITE making c, tanh/SHOW making h, both states continuing, and only h
 feeding the note head. The same measured six-note arithmetic stays in the
-[replay helper](memory_gate_flows.py); the later full PyTorch example remains runnable.
+[replay helper](lib/memory_gate_flows.py); the later full PyTorch example remains runnable.
 
 Section 2 now opens the training trail explicitly: create h1, h2, h3, make
 a wrong note-four guess, inspect those saved cards in reverse, then update
@@ -215,7 +495,7 @@ first; that extra layer then reads h with its own `W_out` weights to score
 the next note. The same prediction layer is reused at every step, not only
 the last. The replay shows real initialized guesses
 D3, A3, A3 for notes two, three, four; only note four's loss is traced.
-The [cinematic studio renderer](sequence_studio.py) uses piano-key inputs,
+The [cinematic studio renderer](lib/sequence_studio.py) uses piano-key inputs,
 folded memory cards, luminous carry ribbons and separate prediction beams.
 The [numeric notecard close-up](images/01a-rnn-notecard-closeup.png) opens the
 actual D4 update: the current input and old h2 pass through their displayed
@@ -249,7 +529,7 @@ The [frozen-weight what-if](01A1-sequence-memory-worked-details.ipynb#gradient-w
 uses the original two-feature reader before introducing scalar gradient cases.
 It measures error change per memory change, explains positive/negative
 responses, and checks the result against autograd without changing the saved card.
-The [measured gradient probes](gradient_memory.py) introduce tanh with one
+The [measured gradient probes](lib/gradient_memory.py) introduce tanh with one
 [static curve and comparison](images/01a-tanh-saturation.png): the same
 +0.0001 input change passes almost unchanged near zero, but only about 1%
 passes near a flat edge. These are internal feature changes, not
@@ -282,10 +562,10 @@ reasoning remains in the companion's vector-detail block, using standard `x_t`, 
 clearly separate from the actual RNN handoff. A weight above one alone
 does not guarantee amplification, and gradient growth is not error growth.
 
-The [proof exporter](gradient_discovery.py) renders the older optional equations
+The [proof exporter](scripts/gradient_discovery.py) renders the older optional equations
 on the shared [white MAI paper](images/01a-handwritten-paper.png), using the
 bundled [Kalam font](images/kalam/OFL.txt). The
-[proof and numerical checks](test_gradient_discovery.py) cover those sheets
+[proof and numerical checks](tests/test_gradient_discovery.py) cover those sheets
 and verify the new page's rounded path gains. The superseded math cards,
 dark reference sheet and their exporters remain retired.
 
@@ -298,7 +578,7 @@ backward loop checks the total against PyTorch. The
 contains matrix/input/head/bias derivatives, selected-head loss masking,
 and the direct/inherited counting distinction. Batch/time/features are
 explained beside the real-dimensions bridge, not in the counting introduction.
-The [mathematical checks](test_rnn_gradients.py) retain scalar and matrix
+The [mathematical checks](tests/test_rnn_gradients.py) retain scalar and matrix
 autograd comparisons, finite differences and shared-weight verification;
 they are not prerequisites for following the lesson.
 The actual writer-gradient clipping experiment still shows that clipping
@@ -338,7 +618,7 @@ experiments, not trained-architecture rankings or recommended weight settings.
 The [complete A3 step](images/01a-lstm-two-state-step.png) shows the actual
 keep/add arithmetic and **both states** travelling onward, with only h
 feeding the note head directly. The
-[measured role probe](lstm_state_roles.py) holds one incoming vector fixed
+[measured role probe](lib/lstm_state_roles.py) holds one incoming vector fixed
 while changing the other, and closes only SHOW to demonstrate unchanged c
 with zero h. The [numeric comparison](images/01a-lstm-state-roles-trace.png)
 contains actual LSTMCell values, not generated measurements.
@@ -359,7 +639,7 @@ The three existing LSTM role figures share the RNN studio's navy backdrop, piano
 folded cards, soft carry ribbons and circular controls. Warm paper makes the
 c numbers prominent; cyan marks h, and violet separates the note-head branch.
 The music-studio cues stay around the mechanism, without scenery competing
-with labels. Regenerate them locally with [lstm_state_roles.py](lstm_state_roles.py);
+with labels. Regenerate them locally with [lstm_state_roles.py](lib/lstm_state_roles.py);
 the measured labels stay exact and no model-service call is needed.
 
 01A references saved feedback/state charts and LSTM/GRU gate-flow animations,
@@ -428,135 +708,5 @@ shorter memory/parity takeaways; the saved visual traces retain the detailed val
 01B uses token IDs, shifted answers, and padding before explaining where they come from.
 That's a preview for testing memory; [Chapter 02](../02-tokenization-and-embeddings/README.md)
 then explains pieces, addresses, and the different jobs of input, loss, and causal masks.
-
-## Run it
-
-From this directory, run [`setup.ps1`](setup.ps1) on Windows or [`setup.sh`](setup.sh) on
-Linux/macOS. It creates a chapter `.venv`, installs [requirements](requirements.txt),
-and assigns kernel `stage03-language-model-01-sequence-memory`.
-Run each notebook from a fresh kernel. They share readable
-[helpers](sequence_helpers.py), not live notebook state.
-Small CPU examples use one PyTorch thread to avoid spending more time scheduling than learning.
-
-01A's saved visuals require no training run: static diagrams and GIF fallbacks
-are notebook attachments, and nine saved HTML players appear beside their
-explanations. **Trust the notebook outputs** to use interactive HTML; viewers
-that block scripts or frames can use the PNG/GIF fallbacks. The short hidden
-display cells only read saved players, not generate images or animations.
-The three-case gradient player and LSTM forward walkthrough are Markdown
-HTML, not empty Python cells.
-VS Code renders these widgets in a trusted workspace; untrusted renderers retain
-the static figures and comparisons. The shared exporter refreshes their embedded HTML.
-Rerun setup and the recorded-player display cells to reload those players without training.
-**Run All** from a fresh kernel for the learning experiments and training;
-the setup supports both repository-root and chapter working directories.
-Rerunning 01A's setup reloads its local musical helper, so an existing kernel
-does not keep an older copy missing newly added audio functions.
-The first recurrent-reader cell also reloads its backprop helper before
-importing the shared note-head weights. After helper edits, rerun that cell
-to refresh a cached module without restarting the kernel.
-Changing an experiment changes its printed evidence, not the saved default captures.
-Sound starts only after clicking an embedded player's native audio Play button. All replays
-are offline, use visible text buttons rather than an external icon font, fit narrow
-output panes, and show an initial image or static tracker readout when scripts are disabled.
-
-## Rebuild the illustrations
-
-The [local diagram generator](generate_memory_diagrams.py) uses Matplotlib only:
-no image service, credentials, or network calls. From this chapter directory:
-
-```powershell
-.\.venv\Scripts\python.exe .\generate_memory_diagrams.py
-```
-
-The pictures are intuition sketches, not fabricated training results. 01A's saved
-curves and animations are rebuilt externally from its measured computations;
-its musical exporter saves actual prediction audio. The later piano notebook
-computes its own audio and key-cue intervention.
-The piano experiment fits both key versions; it does not test composing or unseen-key quality.
-
-Rebuild the measured gate-flow captures from the notebook's recorded updates:
-
-```powershell
-.\.venv\Scripts\python.exe .\gradient_discovery.py
-.\.venv\Scripts\python.exe .\memory_gate_flows.py
-.\.venv\Scripts\python.exe .\backprop_memory_flow.py
-.\.venv\Scripts\python.exe .\gradient_memory.py
-.\.venv\Scripts\python.exe .\gradient_cases.py
-.\.venv\Scripts\python.exe .\lstm_state_roles.py
-.\.venv\Scripts\python.exe .\lstm_layer_flow.py
-.\.venv\Scripts\python.exe .\lstm_forward_flow.py
-.\.venv\Scripts\python.exe .\gru_forward_flow.py
-.\.venv\Scripts\python.exe .\musical_memory.py
-.\.venv\Scripts\python.exe -m unittest test_memory_gate_flows test_musical_memory test_gru_layer_flow test_lstm_layer_flow -v
-.\.venv\Scripts\python.exe -m unittest test_memory_visuals -v
-.\.venv\Scripts\python.exe -m unittest test_notebook_replays -v
-.\.venv\Scripts\python.exe -m unittest test_backprop_memory_flow -v
-.\.venv\Scripts\python.exe -m unittest test_lstm_state_roles -v
-.\.venv\Scripts\python.exe -m unittest test_gradient_memory -v
-.\.venv\Scripts\python.exe -m unittest test_error_feedback_flow -v
-.\.venv\Scripts\python.exe -m unittest test_lstm_forward_flow -v
-.\.venv\Scripts\python.exe -m unittest test_rnn_gradients test_gradient_discovery -v
-.\.venv\Scripts\python.exe -m unittest test_gradient_cases -v
-```
-
-The proof exporter uses the bundled **Kalam** font; viewing
-the embedded PNGs needs no installed font. Run it before the gate-flow
-exporter, which refreshes the notebook's image attachments. The equations
-are rendered by Matplotlib, not an image model;
-the aligned calculation rows reuse that notation for actual measured values.
-
-The gate-flow generator saves feedback-decay, LSTM-state and retention-comparison
-charts alongside the paired gate replays. It uses the same recorded arithmetic as
-the lesson and adds source fingerprints; it never trains a model. The musical
-generator trains both tiny cue-echo models and exports measured guesses and state
-arithmetic, audio, and playback timing with provenance metadata. Neither downloads data.
-The backprop exporter refreshes only its own captures and marked player.
-The other explicit exporters refresh notebook PNG/GIF attachments and the nine marked
-HTML-player embeds. They preserve learning prose/code, experiment outputs,
-and unrelated metadata. Player snapshots include source/output hashes so a
-rebuild refreshes changed saved players rather than leaving stale HTML.
-The gradient exporter rebuilds its five measured figures and the quiet
-section-2 storyboard without changing model weights or running the echo
-trainer. It refreshes only its notebook image attachments while preserving
-experiment sources, outputs and players. Viewing the
-saved notebook requires no separate image files.
-The [three-case generator](gradient_cases.py) records its values through
-[the shared RNN probe](error_feedback_flow.py). Edit the generator, not the
-generated HTML. Run it before refreshing embeds. It records real forward,
-backward and optimizer calculations, not a training curve. The previous
-slider exporter remains standalone for regression checks; it is not embedded.
-To regenerate only the artwork with MAI-Image-2.6 and your Azure CLI sign-in:
-
-```powershell
-.\.venv\Scripts\python.exe ..\03-language-models\generate_illustrations.py --manifest .\images\01a-gradient-card-prompts.json --only 01a-gradient-memory-card.png --force
-```
-
-The [prompt manifest](images/01a-gradient-card-prompts.json) records the intended
-card surface and prohibits generated numbers. Regenerate the player and
-notebook embed afterward.
-The [LSTM forward recorder](lstm_forward_flow.py) reuses the lesson's native
-initialization, note codes and existing gate recorder; it does not change any
-older captures. Its [MAI manifest](images/01a-lstm-forward-prompts.json) keeps
-the source image and reviewed crop boxes. To regenerate that source art:
-
-```powershell
-.\.venv\Scripts\python.exe ..\03-language-models\generate_illustrations.py --manifest .\images\01a-lstm-forward-prompts.json --only 01a-lstm-state-objects.png --force
-```
-
-Inspect the two object crops after regeneration, then rerun the forward
-recorder and refresh its marked notebook embed. Viewing/rebuilding its saved
-player uses no model service.
-The gate exporter also rebuilds the one-token layer replay using the shared
-[GRU layer recorder/renderer](gru_layer_flow.py), which the encoder/decoder preview
-reuses for the same cell rule with learned word profiles.
-The [LSTM recorder/exporter](lstm_layer_flow.py) separately verifies the native
-(h, c) contract and builds the LSTM close-up plus conceptual attention-access
-diagram. Musical provenance fingerprints cover both the experiment and this
-LSTM recorder.
-The shared [motion-graphics renderer](memory_visuals.py) uses the recorded
-values from those helpers. [Spacing checks](test_memory_visuals.py) enforce
-contained text, non-overlapping labels, readable type, and connectors that do
-not cross text. No cloud image model is required to rebuild these graphics.
 
 **Next:** [Chapter 02 — Tokenization and Embeddings](../02-tokenization-and-embeddings/README.md).

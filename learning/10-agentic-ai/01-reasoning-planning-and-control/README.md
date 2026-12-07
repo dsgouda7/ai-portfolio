@@ -1,7 +1,5 @@
 # Chapter 01 — Reasoning, Planning, and Bounded Control
 
-**Contents:** [one-line map of this directory](CONTENTS.md)
-
 **Failure being repaired:** A plausible controller repeats an unchanged action because nothing checks progress or forces a terminal state.
 
 **Prerequisites:** [Chapter 00](../00-agent-foundations-and-tool-contracts/README.md), especially typed tools, retry categories, and fail-closed execution.
@@ -17,4 +15,9 @@
 
 **Previous:** [Chapter 00 — Agent Foundations and Tool Contracts](../00-agent-foundations-and-tool-contracts/README.md) · **Next:** [Chapter 02 — State, Context, and Memory](../02-state-context-and-memory/README.md)
 
-[Open the notebook](01-reasoning-planning-and-control.ipynb)
+## In this folder
+
+The lesson notebook. Detect repeated actions, require progress, and make every controller stop within an explicit budget. Run it top to bottom; its proof cells check the required evidence listed above.
+[Notebook](01-reasoning-planning-and-control.ipynb)
+
+Shared OrderFlow fixtures and deterministic test doubles used by this notebook live in the track-level [lib/](../lib/) package.

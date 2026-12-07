@@ -1,7 +1,5 @@
 # Learn AI Systems: Zero to Hero
 
-**Contents:** [one-line map of this directory](CONTENTS.md)
-
 The numbered directories under `learning/` are the active curriculum. Follow them in order when
 starting from first principles; enter a later stage only when its prerequisite contracts are
 already routine.
@@ -71,6 +69,21 @@ When every check passes, continue at [Stage 03](03-language-model-foundations/RE
 - Superseded Keras-first and migration artifacts live outside the active curriculum in the
   [learning migration archive](../archive/learning-migrations/README.md).
 - The repository-wide authoring standard is [AUTHORING_GUIDE.md](../AUTHORING_GUIDE.md).
+
+## How each lesson folder is laid out
+
+Open a lesson folder and the notebooks are right at the top; everything that supports them
+sits in a small, predictable set of subfolders. A folder only exists when something lives in it.
+
+| Where | What lives there |
+|---|---|
+| `README.md` | The folder map: what each notebook teaches, in reading order, plus setup |
+| `*.ipynb` and same-named `*.py` | The lessons and their code-only companions |
+| `notes/` | Short theory notes (`*-theory.md`) and revision notes worth copying by hand |
+| `lib/` | Helper code the notebooks import, e.g. `from lib.language_data import CAT_WORDS` |
+| `tests/` | Offline checks; run `python -m unittest discover -s tests -t .` from the lesson folder |
+| `scripts/` | Figure generators and authoring tools; run `python scripts/<name>.py` from the lesson folder |
+| `images/`, `data/` | Assets the notebooks display or read |
 
 ## Operational Evidence
 

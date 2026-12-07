@@ -24,7 +24,7 @@ Read only the references needed for the task:
 - Modern architecture continuation: [modern decoder-only LLM](../../../learning/04-transformers/06-modern-decoder-only-llm.ipynb)
 - Data-lineage continuation: [pretraining data pipeline](../../../learning/05-llm-training/01-pretraining-data-pipeline.ipynb)
 - Training-lifecycle continuation: [pretrain a base model](../../../learning/05-llm-training/03-pretrain-a-base-model-lab.ipynb)
-- Theory-note style: [Transformer block theory notes](../../../learning/04-transformers/03-complete-transformer-block-theory.md)
+- Theory-note style: [Transformer block theory notes](../../../learning/04-transformers/notes/03-complete-transformer-block-theory.md)
 
 The root guide wins when references conflict.
 
@@ -310,7 +310,7 @@ End with:
 
 ## Theory Companions and Concept Recaps
 
-Create `[notebook-name]-theory.md` when the chapter introduces durable concepts.
+Create `notes/[notebook-name]-theory.md` (in the lesson folder's `notes/` directory) when the chapter introduces durable concepts.
 
 Theory notes are concise discovery narratives that a learner can copy into their own notes.
 Use a topic-based title rather than labeling the learner's note-taking medium.
@@ -339,7 +339,10 @@ Theory notes should:
 - retain one plain-language complaint between consecutive mechanisms;
 - finish with practical failure modes and one durable summary sentence.
 
-Link the theory companion beside the notebook in local and track-level READMEs.
+Link the theory companion from the lesson README (the single folder map; no separate CONTENTS.md)
+and the track-level README. Keep helper modules the notebook imports in `lib/` (imported as
+`from lib.<module> import ...`), tests in `tests/`, and generators or authoring tools in `scripts/`;
+notebooks and their same-named `.py` companions stay at the lesson folder's top level.
 
 A notebook's closing **Concept recap** can include short, clearly labeled code sketches with
 plain-English explanations. Keep setup and download boilerplate out of that recap; preserve

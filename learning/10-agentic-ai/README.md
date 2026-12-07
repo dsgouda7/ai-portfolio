@@ -1,7 +1,5 @@
 # Stage 10 — Agentic AI
 
-**Contents:** [one-line map of this directory](CONTENTS.md)
-
 **Previous:** [Stage 09 — LLM Gateway](../09-llm-gateway/) · **Current:** Stage 10 — Agentic AI · **Next:** [Stage 11 — AI Infrastructure](../11-ai-infrastructure/)
 
 Build **OrderFlow**, an AI-native B2B purchase-order system, from a fragile tool-calling loop into an auditable multi-agent workflow.
@@ -41,7 +39,7 @@ evidence.
 | 00 | [Agent Foundations and Tool Contracts](00-agent-foundations-and-tool-contracts/00-agent-foundations-and-tool-contracts.ipynb) | [Contract](00-agent-foundations-and-tool-contracts/README.md) | Plausible text is not an executable call | 10/10 valid calls; unknown SKU fails closed | [Foundations](system-design/01-foundations-of-agentic-systems.md), [tool/MCP/skill registry](system-design/03-tool-mcp-and-skill-registry.md) |
 | 01 | [Reasoning, Planning, and Bounded Control](01-reasoning-planning-and-control/01-reasoning-planning-and-control.ipynb) | [Contract](01-reasoning-planning-and-control/README.md) | Repeated action loop | Every run bounded to eight steps; at least 90% solvable completion | [Lifecycle/runtime](system-design/02-agent-lifecycle-and-runtime.md), [loops/termination](system-design/06-non-determinism-loops-and-termination.md) |
 | 02 | [State, Context, and Memory](02-state-context-and-memory/02-state-context-and-memory.ipynb) | [Contract](02-state-context-and-memory/README.md) | Context overflow and cross-thread leakage | 100% fixture recall, 19% occupancy, zero leakage, restart recovery | [State/memory](system-design/05-state-management-and-memory.md) |
-| 02a | [Skills: Discovery, Composition, and Versioning](02a-skills-discovery-composition-and-versioning/02a-skills-discovery-composition-and-versioning.ipynb) · [Theory notes](02a-skills-discovery-composition-and-versioning/02a-skills-discovery-composition-and-versioning-theory.md) | [Contract](02a-skills-discovery-composition-and-versioning/README.md) | Copied know-how floats across tool versions and silently changes decisions | Gated discovery, pinned dependencies, evaluated promotion, deterministic conflicts, and named rollback | [Tool/MCP/skill registry](system-design/03-tool-mcp-and-skill-registry.md), [evaluation](system-design/07-agent-evaluation-frameworks.md) |
+| 02a | [Skills: Discovery, Composition, and Versioning](02a-skills-discovery-composition-and-versioning/02a-skills-discovery-composition-and-versioning.ipynb) · [Theory notes](02a-skills-discovery-composition-and-versioning/notes/02a-skills-discovery-composition-and-versioning-theory.md) | [Contract](02a-skills-discovery-composition-and-versioning/README.md) | Copied know-how floats across tool versions and silently changes decisions | Gated discovery, pinned dependencies, evaluated promotion, deterministic conflicts, and named rollback | [Tool/MCP/skill registry](system-design/03-tool-mcp-and-skill-registry.md), [evaluation](system-design/07-agent-evaluation-frameworks.md) |
 | 03 | [Durable Workflows with LangGraph](03-durable-workflows-with-langgraph/03-durable-workflows-with-langgraph.ipynb) | [Contract](03-durable-workflows-with-langgraph/README.md) | Hidden branching and crash restart | Correct Finance route; no repeated gather after resume | [Lifecycle/runtime](system-design/02-agent-lifecycle-and-runtime.md), [state/memory](system-design/05-state-management-and-memory.md), [framework comparison](system-design/13-semantic-kernel-vs-langgraph.md) |
 | 04 | [Agentic RAG and Self-Correction](04-agentic-rag-and-self-correction/04-agentic-rag-and-self-correction.ipynb) | [Contract](04-agentic-rag-and-self-correction/README.md) | Superseded policy retrieval | 10/10 grounded citations; at most two attempts | [Loops/termination](system-design/06-non-determinism-loops-and-termination.md), [governance/security](system-design/11-governance-guardrails-and-security.md) |
 | 05 | [Agent Evaluation and Observability](05-agent-evaluation-and-observability/05-agent-evaluation-and-observability.ipynb) | [Contract](05-agent-evaluation-and-observability/README.md) | Final status hides route and argument defects | 2/2 seeded regressions detected and localized | [Evaluation](system-design/07-agent-evaluation-frameworks.md), [observability](system-design/08-observability-tracing-and-health.md) |
@@ -49,6 +47,57 @@ evidence.
 | 07 | [MCP and Agent Interoperability](07-mcp-and-agent-interoperability/07-mcp-and-agent-interoperability.ipynb) | [Contract](07-mcp-and-agent-interoperability/README.md) | N-by-M integration glue | Discovery, schema rejection, configuration-only provider switch | [Tool/MCP/skill registry](system-design/03-tool-mcp-and-skill-registry.md) |
 | 08 | [Multi-Agent Communication and Coordination](08-multi-agent-communication-and-coordination/08-multi-agent-communication-and-coordination.ipynb) | [Contract](08-multi-agent-communication-and-coordination/README.md) | Generalist overflows and blocks | Specialist context below 80%; modeled latency improves | [Communication patterns](system-design/09-multi-agent-communication-patterns.md) |
 | 09 | [Reliability, Recovery, and Production Decisions](09-reliability-recovery-and-production-decisions/09-reliability-recovery-and-production-decisions.ipynb) | [Contract](09-reliability-recovery-and-production-decisions/README.md) | Retry duplicates financial side effects | Zero duplicates; failures resume or compensate | [Recovery/sagas](system-design/10-recoverability-rollbacks-and-saga.md), [scale/capacity](system-design/12-production-scale-and-capacity.md) |
+
+## Folder Map
+
+Each chapter folder holds one notebook and a README with its local learning contract. Follow them
+in order; each one repairs the failure the previous one left open.
+
+Reject malformed or unauthorized tool requests before plausible model text can trigger an action.
+[00-agent-foundations-and-tool-contracts/](00-agent-foundations-and-tool-contracts/README.md)
+
+Detect repeated actions, require progress, and make every controller stop within an explicit budget.
+[01-reasoning-planning-and-control/](01-reasoning-planning-and-control/README.md)
+
+Keep threads separate and restore trustworthy workflow state without treating the whole
+conversation as memory.
+[02-state-context-and-memory/](02-state-context-and-memory/README.md)
+
+Load reusable instructions only when needed and bind them to the tool versions and release that
+make them safe to reuse. Also holds a short theory recap in `notes/`.
+[02a-skills-discovery-composition-and-versioning/](02a-skills-discovery-composition-and-versioning/README.md)
+
+Make workflow branches visible and resume after a crash without repeating completed gathering work.
+[03-durable-workflows-with-langgraph/](03-durable-workflows-with-langgraph/README.md)
+
+Reject superseded evidence and limit how often a workflow may rewrite a question or retry an answer.
+[04-agentic-rag-and-self-correction/](04-agentic-rag-and-self-correction/README.md)
+
+Inspect the route, tool arguments, cost, and timing that a successful final status can hide.
+[05-agent-evaluation-and-observability/](05-agent-evaluation-and-observability/README.md)
+
+Enforce identity, authority, policy, and approval outside the prompt so supplier text cannot grant
+permission.
+[06-safety-human-control-and-governance/](06-safety-human-control-and-governance/README.md)
+
+Discover tool capabilities and reject incompatible message shapes before a client reaches the wrong
+provider.
+[07-mcp-and-agent-interoperability/](07-mcp-and-agent-interoperability/README.md)
+
+Divide a workflow among specialists while preserving message ownership, context limits, and
+responsibility.
+[08-multi-agent-communication-and-coordination/](08-multi-agent-communication-and-coordination/README.md)
+
+Recover from uncertain financial actions without duplicating commitments or losing the evidence
+needed to resume.
+[09-reliability-recovery-and-production-decisions/](09-reliability-recovery-and-production-decisions/README.md)
+
+Optional: design the surrounding platform that governs model proposals, tool authority, persistent
+state, and recovery. Reference reading, not executed evidence.
+[system-design/](system-design/README.md)
+
+The chapter diagrams embedded in the notebooks.
+[images/](images/)
 
 ## Canonical Ownership Matrix
 
@@ -101,10 +150,11 @@ Both scripts create `.venv`, install [requirements.txt](requirements.txt), and r
 
 ## Validation
 
-Run shared fixture tests:
+Run the `lib/` fixture tests from the track folder:
 
 ```powershell
-learning/10-agentic-ai/.venv/Scripts/python.exe -m unittest discover -s learning/10-agentic-ai/tests -v
+cd learning/10-agentic-ai
+.venv/Scripts/python.exe -m unittest discover -s tests -t . -v
 ```
 
 Execute every code cell in every notebook and check notebook metadata:
@@ -115,9 +165,25 @@ learning/10-agentic-ai/.venv/Scripts/python.exe learning/10-agentic-ai/scripts/v
 
 Use `--static-only` to validate JSON, metadata, and Python syntax without execution.
 
-## Shared Code Boundary
+## Code Layout
 
-[shared/](shared/) contains fixtures, deterministic doubles, trace/token accounting, and common assertions only. Agent loops, planners, memory strategies, graphs, policy engines, protocols, coordination, and recovery mechanisms remain inline in notebooks.
+The Python code is shared by the whole track, so it lives once at the track level rather than in
+each chapter folder. Every notebook puts this folder on `sys.path` and imports `from lib import ...`.
+
+Fixtures, deterministic doubles, trace/token accounting, and common assertions only. Agent loops,
+planners, memory strategies, graphs, policy engines, protocols, coordination, and recovery
+mechanisms remain inline in notebooks so a framework never hides the mechanism being learned.
+[lib/](lib/README.md)
+
+Offline smoke tests that the fixtures stay unique and isolated, the model double is repeatable, and
+idempotency prevents duplicate commitments.
+[tests/](tests/test_shared.py)
+
+Checks every notebook's metadata and syntax, then runs every code cell in order.
+[scripts/validate_track.py](scripts/validate_track.py)
+
+Create `.venv`, install the pinned packages, and register the notebook kernel.
+[setup.ps1](setup.ps1) · [setup.sh](setup.sh) · [requirements.txt](requirements.txt)
 
 ## Authoring Standard
 

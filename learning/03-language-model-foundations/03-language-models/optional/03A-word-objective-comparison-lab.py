@@ -11,20 +11,20 @@ CHAPTER_DIRECTORY = next(
     candidate for candidate in (
         Path.cwd(), Path.cwd().parent,
         Path.cwd() / "learning" / "03-language-model-foundations" / "03-language-models",
-    ) if (candidate / "real_text_embeddings.py").is_file()
+    ) if (candidate / "lib" / "real_text_embeddings.py").is_file()
 )
 if str(CHAPTER_DIRECTORY) not in sys.path:
     sys.path.insert(0, str(CHAPTER_DIRECTORY))
-from language_model import CBOW, SkipGram, EncoderDecoderLM
-from encoder_decoder_feedback import responsive_animation_html
+from lib.language_model import CBOW, SkipGram, EncoderDecoderLM
+from lib.encoder_decoder_feedback import responsive_animation_html
 torch.set_num_threads(1)
 notebook_started = time.perf_counter()
 
 # %% 1 - Load the independent comparison split
 from pathlib import Path
 
-import real_text_embeddings
-from real_text_embeddings import (
+from lib import real_text_embeddings
+from lib.real_text_embeddings import (
     animate_word_maps,
     blank_shortlist,
     load_real_text,
@@ -36,7 +36,7 @@ from real_text_embeddings import (
     shortlist_summary,
     train_comparison,
 )
-from real_text_embeddings import best_versus_final
+from lib.real_text_embeddings import best_versus_final
 
 real_corpus = load_real_text()
 
@@ -47,7 +47,7 @@ real_results = train_comparison(
 )
 
 # %% 3 - Plot recorded loss and geometry
-chart_directory = Path(real_text_embeddings.__file__).resolve().parent / "images"
+chart_directory = Path(real_text_embeddings.__file__).resolve().parents[1] / "images"
 loss_figure = plot_losses_and_geometry(real_results)
 loss_figure.savefig(chart_directory / "03a-real-text-loss-and-similarity.png", dpi=130)
 plt.show()

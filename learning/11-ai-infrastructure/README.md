@@ -1,6 +1,6 @@
 # Stage 11 — AI Infrastructure
 
-**Contents:** [one-line map of this directory](CONTENTS.md)
+Locate memory, computation, queue, and ownership limits before changing a training or serving system.
 
 **Previous:** [Stage 10 — Agentic AI](../10-agentic-ai/) · **Current:** Stage 11 — AI Infrastructure · **Next:** [Stage 12 — Role-Based Tracks](../12-role-based-tracks/)
 
@@ -12,20 +12,82 @@
 
 ---
 
-## Chapters
+## Lessons in order
 
-| # | Chapter | Narrative | Key content |
-|---|---|---|---|
-| 01 | GPU Hardware Foundations | InferenceBase $80k/month OpenAI bill → which GPU? | CPU vs GPU, memory hierarchy, roofline model, warp occupancy, coalescing |
-| 02 | Mixed Precision and Memory Math | Riverside A10G sprint → which models fit at what precision? | Memory footprint, fp16/bf16, GradScaler, gradient checkpointing |
-| 03 | PyTorch Profiling | 45-second training step mystery → where does the time go? | torch.profiler, compute vs memory bound, torch.compile |
-| 04 | FlashAttention Internals | 60% of attention time at S=512 → why and how to fix it | IO complexity, tiling algorithm, online softmax, SDPA dispatch |
-| 05 | Distributed Training | Riverside 70B grant + 4 A100s → which parallelism strategy? | DDP, FSDP, tensor parallelism, pipeline parallelism |
-| 06 | Quantization in Depth | Riverside MacBook 16GB → compress the model without breaking it | int8 PTQ, GPTQ, AWQ, GGUF formats, NF4 |
-| 07 | [Inference Systems and Real GPU Serving](07-inference-systems/README.md) | Toy mechanisms are not a capacity forecast → measure one actual pretrained model behind an API | KV reuse, real cache tensors, native cache budgets, context limits, concurrency, prefix hits |
-| 08 | Custom Kernels with Triton | 87% of peak HBM bandwidth → write it in Python | Triton programming model, tiled matmul, fused ops, autotuning |
-| 09 | [Systems Composition](09-systems-composition/README.md) | Three replicas, same p95 → which boundary is withholding capacity? | Replica topology, queue ownership, batching, admission, backpressure, scaling signals, SLOs, rollback state |
-| 10 | [Azure Operational LLM Serving](10-azure-operational-llm-serving/README.md) | Riverside adapter → bounded service under concurrency and release changes | Contracts, readiness, admission, deadlines, retries, idempotency, telemetry, blue/green, Azure mapping |
+All ten lessons are required; there are no optional lessons in this stage. Each
+folder has its own `requirements.txt` and setup scripts.
+
+### 01 — GPU hardware foundations
+
+An $80k/month model bill: which graphics card is worth buying? Compares arithmetic
+speed with memory movement to show which hardware limit a workload actually hits
+(memory hierarchy, roofline model, warps, coalesced reads).
+[Notebook](01-gpu-hardware/gpu-hardware-foundations.ipynb)
+
+### 02 — Mixed precision and memory math
+
+Which models fit on one A10G, and at what precision? Adds up model memory and
+compares number formats (fp16, bf16, loss scaling, gradient checkpointing) before
+deciding what fits on a card.
+[Notebook](02-mixed-precision/mixed-precision-and-memory.ipynb)
+
+### 03 — PyTorch profiling
+
+A training step takes 45 seconds: where does the time go? Reads an operation
+timeline to find the real bottleneck, compute-bound or memory-bound, before trying
+a speedup such as `torch.compile`.
+[Notebook](03-profiling/pytorch-profiling.ipynb)
+
+### 04 — FlashAttention internals
+
+Why does attention eat 60% of the step at sequence length 512? Processes the
+score table in small tiles instead of moving one huge table through slow memory
+(tiling, online softmax, SDPA dispatch).
+[Notebook](04-flash-attention/flash-attention-internals.ipynb)
+
+### 05 — Distributed training
+
+A 70B model and four A100s: which way to split the work? Compares dividing the
+examples, the model state and the computation across devices (DDP, FSDP, tensor
+and pipeline parallelism) while counting the communication cost.
+[Notebook](05-distributed-training/distributed-training.ipynb)
+
+### 06 — Quantization in depth
+
+How do you fit the model on a 16 GB laptop without breaking it? Stores model
+numbers with fewer bits (int8, GPTQ, AWQ, GGUF, NF4) and measures what that costs
+in accuracy and saves in memory.
+[Notebook](06-quantization/quantization-in-depth.ipynb)
+
+### 07 — Inference systems and real GPU serving
+
+Toy mechanisms are not a capacity forecast. First reuses earlier token
+calculations and shares serving work across requests in a small model; then
+serves a pinned public model with vLLM and measures real cache memory, context
+limits, concurrency and prefix reuse (Linux/NVIDIA required; GPU results are not
+validated in source).
+[Folder guide](07-inference-systems/README.md) · [Mechanisms notebook](07-inference-systems/inference-systems.ipynb) · [Real GPU serving lab](07-inference-systems/real-llm-serving-lab.ipynb) · [Theory notes](07-inference-systems/notes/real-llm-serving-lab-theory.md)
+
+### 08 — Custom kernels with Triton
+
+Already at 87% of peak memory bandwidth: can you write the kernel in Python?
+Writes small GPU programs and measures how block sizes, fused steps and
+autotuning change memory movement and run time.
+[Notebook](08-triton-kernels/triton-kernels.ipynb)
+
+### 09 — Systems composition
+
+Three replicas, same slow p95: which boundary is withholding capacity? Finds
+whether a gateway gate, an unowned queue or a missing scaling signal stops added
+replicas from shortening long waits.
+[Folder guide](09-systems-composition/README.md)
+
+### 10 — Azure operational LLM serving
+
+Turns a fine-tuned adapter into a bounded service and tests its contract locally
+(readiness, admission, deadlines, retries, duplicate requests, telemetry,
+blue/green release) before mapping it to Azure services.
+[Folder guide](10-azure-operational-llm-serving/README.md)
 
 Chapter 07's [real GPU lab](07-inference-systems/real-llm-serving-lab.ipynb) serves an
 unchanged pretrained model; fine-tuning is not a prerequisite. It is authored for

@@ -2,7 +2,7 @@
 
 Start with [Inference Systems](inference-systems.ipynb) to inspect the mechanisms.
 Then use [Real GPU LLM Serving](real-llm-serving-lab.ipynb), with its
-[theory companion](real-llm-serving-lab-theory.md), to measure an actual pretrained
+[theory companion](notes/real-llm-serving-lab-theory.md), to measure an actual pretrained
 model behind a local HTTP endpoint. No fine-tuning, adapter, or private dataset is required.
 
 ## What changes between the two notebooks?
@@ -91,10 +91,11 @@ tests. **GPU execution: unvalidated on the authoring machine**, which has no NVI
 No GPU latency, cache-hit rate, capacity, or speedup result is supplied in source.
 The lab produces **Local measured** evidence only after you run it successfully.
 
-From the repository root, the portable contract tests are:
+From this lesson folder, the portable contract tests are:
 
 ```powershell
-.\.venv\Scripts\python.exe -m unittest discover -s learning\11-ai-infrastructure\07-inference-systems -p test_serving_experiments.py -v
+cd learning\11-ai-infrastructure\07-inference-systems
+..\..\..\.venv\Scripts\python.exe -m unittest discover -s tests -t . -v
 ```
 
 The test HTTP server is an explicit protocol fixture. It is never a fallback
@@ -103,6 +104,22 @@ backend in the notebook and says nothing about GPU performance.
 Small samples and sampled cache/queue peaks are diagnostic observations, not
 production p95/p99 or a load-capacity certification. Do not multiply speedups
 from different workloads or transfer the tiny checkpoint's throughput to a larger model.
+
+## Code layout
+
+All of the real-serving notebook's code in one runnable script.
+[Code-only version](real-llm-serving-lab.py)
+
+The helper the real-serving notebook imports: it launches and stops the vLLM
+server, sends requests, reads native metrics, and runs the cached/uncached
+comparison. Run `python -m lib.serving_experiments --preflight` from this folder
+to check the GPU environment on its own.
+[lib/serving_experiments.py](lib/serving_experiments.py)
+
+Offline HTTP/protocol checks for that helper and the notebook's startup guard.
+[tests/test_serving_experiments.py](tests/test_serving_experiments.py)
+
+## Next
 
 Afterward, continue to [Systems Composition](../09-systems-composition/README.md):
 the model engine's active-sequence limit does not bound the number of HTTP requests

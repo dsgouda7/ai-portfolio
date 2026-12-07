@@ -1,12 +1,47 @@
 # Stage 09: LLM Gateway
 
-**Contents:** [one-line map of this directory](CONTENTS.md)
+Turn independent quality evidence into enforceable request and recovery decisions.
 
 **Previous:** [Stage 08 · LLM Evaluation](../08-llm-evaluation/README.md)
 
 **Current:** Stage 09 · LLM Gateway
 
 **Next:** [Stage 10 · Agentic AI](../10-agentic-ai/README.md)
+
+## Setup
+
+Creates this chapter's `.venv`, installs the packages and registers its Jupyter kernel
+for both notebooks. Run once, then pick that kernel. No credentials are needed.
+[setup.ps1](setup.ps1) (Windows) · [setup.sh](setup.sh) (Linux/macOS) · [requirements.txt](requirements.txt)
+
+## Main lessons, in order
+
+### 01 — Gateway control-plane theory
+
+Where does "which model service answers this?" belong, if not in the app or the model?
+Separates choosing a service from running the model, then decides which requests may
+run, retry, or move to another provider.
+[Notebook](01-gateway-control-plane-theory.ipynb)
+
+The same rules in short prose: one common response shape, filtering before optimizing,
+the order of controls around real work, and why a retry is not a fallback.
+[Theory notes](notes/01-gateway-control-plane-theory.md)
+
+### 02 — Gateway routing and resilience lab
+
+Builds the gateway for real with predictable fake providers: common responses, routing
+choices, rate and budget limits, exact caching, bounded recovery, and recorded decisions.
+[Notebook](02-gateway-routing-resilience-lab.ipynb)
+
+## Optional
+
+No optional lessons are listed in this directory.
+
+## Folders
+
+Diagrams and animations shown in the lessons: the request lifecycle, fallback timing,
+and least-busy queue routing.
+[images/](images/)
 
 ## Input Contract from Stage 08
 
@@ -25,7 +60,7 @@ Latency and cost optimize **inside** the approved set; they cannot buy their way
 quality, safety, support, confidence, or authority gate.
 
 [Gateway Control-Plane Theory](01-gateway-control-plane-theory.ipynb) ·
-[Handwritten theory notes](01-gateway-control-plane-theory.md) ·
+[Handwritten theory notes](notes/01-gateway-control-plane-theory.md) ·
 [Gateway Routing and Resilience Lab](02-gateway-routing-resilience-lab.ipynb)
 
 The theory notebook is a 45-60 minute failure-first lesson: gateway versus inference-server

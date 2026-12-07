@@ -1,7 +1,5 @@
 # Chapter 00 — Agent Foundations and Tool Contracts
 
-**Contents:** [one-line map of this directory](CONTENTS.md)
-
 **Failure being repaired:** OrderFlow can emit plausible text, but malformed or unauthorized calls can still reach an action boundary.
 
 **Prerequisites:** [Stage 09 gateway contracts](../../09-llm-gateway/README.md), typed Python functions, and JSON objects.
@@ -17,4 +15,9 @@
 
 **Previous:** [Stage 09 — LLM Gateway](../../09-llm-gateway/README.md) · **Next:** [Chapter 01 — Reasoning, Planning, and Bounded Control](../01-reasoning-planning-and-control/README.md)
 
-[Open the notebook](00-agent-foundations-and-tool-contracts.ipynb)
+## In this folder
+
+The lesson notebook. Reject malformed or unauthorized tool requests before plausible model text can trigger an action. Run it top to bottom; its proof cells check the required evidence listed above.
+[Notebook](00-agent-foundations-and-tool-contracts.ipynb)
+
+Shared OrderFlow fixtures and deterministic test doubles used by this notebook live in the track-level [lib/](../lib/) package.

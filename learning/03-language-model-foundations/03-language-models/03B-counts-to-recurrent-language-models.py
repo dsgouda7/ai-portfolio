@@ -23,7 +23,7 @@ CHAPTER_DIR = next(
         Path.cwd(),
         Path.cwd() / "learning" / "03-language-model-foundations" / "03-language-models",
     ]
-    if (folder / "language_model.py").exists()
+    if (folder / "lib" / "language_model.py").exists()
 )
 if str(CHAPTER_DIR) not in sys.path:
     sys.path.insert(0, str(CHAPTER_DIR))
@@ -38,7 +38,7 @@ def save_evidence(fig, filename, title, description):
 
 # %% counts
 from collections import Counter, defaultdict
-from language_data import CAT_SENTENCE, CAT_WORDS, CAT_FAMILY_WORDS
+from lib.language_data import CAT_SENTENCE, CAT_WORDS, CAT_FAMILY_WORDS
 corpus = []
 for verb, surface in [("sat", "rug"), ("slept", "mat"), ("slept", "rug"), ("sat", "mat")]:
     for animal, ending in [("cat", "purring"), ("dog", "panting")]:
@@ -254,7 +254,7 @@ print(f"Watch {len(distances)} measured positions: equality at the first word, t
 display(HTML(replay_html))
 
 # %% lstm_model
-from language_model import TrainableLanguageModel
+from lib.language_model import TrainableLanguageModel
 from torch.utils.data import DataLoader, TensorDataset
 
 

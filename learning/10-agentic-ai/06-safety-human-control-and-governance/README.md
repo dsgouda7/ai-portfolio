@@ -1,7 +1,5 @@
 # Chapter 06 — Safety, Human Control, and Governance
 
-**Contents:** [one-line map of this directory](CONTENTS.md)
-
 **Failure being repaired:** Supplier-controlled text can influence approval unless identity, authority, policy, and approval state are enforced outside the prompt.
 
 **Prerequisites:** [Chapter 05](../05-agent-evaluation-and-observability/README.md), tool validation from [Chapter 00](../00-agent-foundations-and-tool-contracts/README.md), and trust-boundary basics.
@@ -18,4 +16,9 @@
 
 **Previous:** [Chapter 05 — Evaluation and Observability](../05-agent-evaluation-and-observability/README.md) · **Next:** [Chapter 07 — MCP and Interoperability](../07-mcp-and-agent-interoperability/README.md)
 
-[Open the notebook](06-safety-human-control-and-governance.ipynb)
+## In this folder
+
+The lesson notebook. Enforce identity, authority, policy, and approval outside the prompt so supplier text cannot grant permission. Run it top to bottom; its proof cells check the required evidence listed above.
+[Notebook](06-safety-human-control-and-governance.ipynb)
+
+Shared OrderFlow fixtures and deterministic test doubles used by this notebook live in the track-level [lib/](../lib/) package.

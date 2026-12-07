@@ -1,7 +1,5 @@
 # Chapter 04 — Agentic RAG and Bounded Self-Correction
 
-**Contents:** [one-line map of this directory](CONTENTS.md)
-
 **Failure being repaired:** Retrieval returns a superseded policy, while an unconstrained rewrite loop can spend forever polishing the wrong evidence.
 
 **Prerequisites:** [Chapter 03](../03-durable-workflows-with-langgraph/README.md) and [Stage 07 RAG](../../07-rag/README.md), especially retrieval metadata and citation grounding.
@@ -18,4 +16,9 @@
 
 **Previous:** [Chapter 03 — Durable Workflows](../03-durable-workflows-with-langgraph/README.md) · **Next:** [Chapter 05 — Evaluation and Observability](../05-agent-evaluation-and-observability/README.md)
 
-[Open the notebook](04-agentic-rag-and-self-correction.ipynb)
+## In this folder
+
+The lesson notebook. Reject superseded evidence and limit how often a workflow may rewrite a question or retry an answer. Run it top to bottom; its proof cells check the required evidence listed above.
+[Notebook](04-agentic-rag-and-self-correction.ipynb)
+
+Shared OrderFlow fixtures and deterministic test doubles used by this notebook live in the track-level [lib/](../lib/) package.

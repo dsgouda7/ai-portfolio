@@ -1,6 +1,6 @@
 # Curriculum Evaluation
 
-**Contents:** [one-line map of this directory](CONTENTS.md)
+**Contents:** [curriculum map](README.md)
 
 This is a read-only pedagogy audit of every learning notebook. Nine reviewers ran in parallel, one per stage group, after commit `802533a` (additive bridges, model-evolution track, focused Transformer copy, contents maps) and `844461c` (generated images). Reviewers parsed notebook sources, theory notes, READMEs, and `CONTENTS.md`; they did not execute notebooks or edit files.
 
