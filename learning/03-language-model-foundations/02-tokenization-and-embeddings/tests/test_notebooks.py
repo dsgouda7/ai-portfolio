@@ -47,11 +47,13 @@ class EmbeddingsNotebookTests(unittest.TestCase):
     def setUpClass(cls):
         cls.ns = run_notebook("02B-embeddings.ipynb")
 
-    def test_lookup_and_one_hot_agree(self):
+    def test_readings_say_which_words_are_alike_and_checklists_cannot(self):
         ns = self.ns
-        self.assertEqual(ns["cat_row"].tolist(), [[1.0, 3.0]])
-        hand_picked_table = torch.tensor([[2.0, 0.0], [1.0, 3.0], [0.0, 4.0]])   # later cells reuse `table`
-        self.assertTrue(torch.equal(ns["checklist"] @ hand_picked_table, ns["cat_row"]))
+        self.assertTrue(torch.allclose(ns["cat_row"], torch.tensor([[0.9, 0.1]])))
+        readings = torch.tensor([[0.9, 0.1], [0.8, 0.2], [0.1, 0.9]])   # later cells reuse `table`
+        self.assertLess(torch.dist(readings[0], readings[1]), torch.dist(readings[0], readings[2]))
+        one_hot = ns["one_hot"]
+        self.assertEqual(torch.dist(one_hot["cat"], one_hot["dog"]), torch.dist(one_hot["cat"], one_hot["sat"]))
 
     def test_training_brings_cat_and_dog_together_and_leaves_answer_rows_alone(self):
         ns = self.ns
@@ -59,32 +61,6 @@ class EmbeddingsNotebookTests(unittest.TestCase):
         self.assertLess(ns["losses"][-1], ns["losses"][0])
         self.assertGreater(similarity(ns["after"], "cat", "dog"), similarity(ns["after"], "cat", "bird"))
         self.assertTrue(torch.equal(ns["before"][ns["word_to_id"]["sat"]], ns["after"][ns["word_to_id"]["sat"]]))
-
-    def test_learned_row_is_the_table_row_not_the_scores(self):
-        ns = self.ns
-        cat = ns["word_to_id"]["cat"]
-        self.assertTrue(torch.equal(ns["learned_cat_row"][0], ns["model"].embedding.weight[cat]))
-        self.assertEqual(tuple(ns["learned_cat_scores"].shape), (1, len(ns["words"])))
-
-    def test_shortlist_splits_between_two_answers_and_sampling_varies(self):
-        ns = self.ns
-        self.assertTrue(torch.allclose(ns["animal_chances"].sum(dim=1), torch.ones(2)))
-        top_two = {ns["words"][index] for index in ns["animal_chances"][0].topk(2).indices.tolist()}
-        self.assertEqual(top_two, {"sat", "slept"})
-        self.assertGreater(len(set(ns["sampled_words"])), 1)
-
-    def test_one_feedback_step_changes_only_the_cat_row(self):
-        ns = self.ns
-        self.assertEqual(ns["nonzero_rows"], ["cat"])
-        self.assertEqual(ns["changed_words"], ["cat"])
-        self.assertTrue(torch.equal(ns["probe_input_ids"], ns["saved_ids"]))
-
-    def test_padding_never_counts(self):
-        ns = self.ns
-        self.assertTrue(torch.allclose(ns["explicit_loss"], ns["ignore_index_loss"]))
-        self.assertEqual(ns["pad_gradient"], 0.0)
-        self.assertGreater(ns["real_gradient"], 0.0)
-        self.assertTrue(torch.allclose(ns["ignore_index_loss"], ns["extended_loss"]))
 
 
 if __name__ == "__main__":

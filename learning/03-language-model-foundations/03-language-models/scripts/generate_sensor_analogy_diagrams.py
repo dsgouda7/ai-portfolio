@@ -74,31 +74,6 @@ def registry():
     save(figure, TOKEN_IMAGES / "02-03-id-selects-a-sensor-profile.png")
 
 
-def numeric_trace():
-    table = np.array([[2., 0.], [1., 3.], [0., 4.]])
-    weights = np.array([[0., 1.], [1., 0.], [1., 1.]])
-    profile = table[1]
-    scores = weights @ profile
-    assert profile.tolist() == [1., 3.] and scores.tolist() == [3., 1., 4.]
-    figure, axis = canvas("One token. Two layers. Different numerical objects.")
-    card(axis, 0.02, 0.45, 0.16, 0.29, "cat\nRegistry ID 1")
-    card(axis, 0.27, 0.45, 0.24, 0.29,
-         "Layer 1: lookup\nSensor profile [1, 3]\nTHIS is the embedding")
-    card(axis, 0.60, 0.45, 0.17, 0.29, "Layer 2\nSeparate linear\npredictor", PURPLE)
-    card(axis, 0.85, 0.45, 0.13, 0.29, "Scores\n"
-         + "\n".join(f"{word}: {score:g}" for word, score in zip(
-             ("the", "cat", "sat"), scores)), PURPLE)
-    for start, end in ((0.20, 0.25), (0.53, 0.58), (0.79, 0.83)):
-        arrow(axis, (start, 0.595), (end, 0.595))
-    axis.text(0.5, 0.29, "Local registry: the=0 -> [2, 0]    cat=1 -> [1, 3]    sat=2 -> [0, 4]",
-              ha="center", color=NAVY, fontsize=13)
-    axis.text(0.5, 0.18, "Two sensor channels, not two named meanings. Scores are not embeddings.",
-              ha="center", color=TEAL, fontsize=13)
-    axis.text(0.5, 0.08, "Hand-picked teaching numbers, not a trained result or a physical measurement.",
-              ha="center", color=ORANGE, fontsize=13)
-    save(figure, TOKEN_IMAGES / "02-07-word-id-to-embedding-to-scores.png")
-
-
 def learning():
     figure, axis = canvas("Practice adjusts the profile, not the registry number.")
     card(axis, 0.03, 0.59, 0.25, 0.19, "Fixed cat ID\nCat's four-channel profile")
@@ -372,7 +347,6 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if args.chapter02:
         registry()
-        numeric_trace()
         learning()
     object_signatures()
     sentence_illustrations()

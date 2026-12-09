@@ -6,7 +6,7 @@ Read alongside [02B - Embeddings](../02B-embeddings.ipynb), after
 **Carry-in:** every piece now has a stable ID. An ID is an address, not a measurement.
 What does it fetch, and how do those numbers become useful?
 
-Keep two named examples apart. The **lookup table** (`the`, `cat`, `sat`) uses
+Keep two named examples apart. The **readings table** (`cat`, `dog`, `sat`) uses
 hand-picked rows to show what lookup does. The **learning game**,
 **cat/dog -> sat/slept; bird -> flew/sang**, trains a fresh random table and a separate
 predictor on six supplied cards. IDs stay fixed throughout; stored weights change.
@@ -27,16 +27,17 @@ discover useful ones. They need not have human-readable meanings. In code, one
 matrix row stores one word's readings. Lookup retrieves it; it does not measure
 the sentence afresh.
 
-The notebook first uses this exact miniature table:
+The notebook first uses a hand-picked table with two pretend readings,
+"how animal-like" and "how much an action":
 
-| Word | Local ID | Stored row |
+| Word | ID | Readings |
 |---|---:|---|
-| the | 0 | [2, 0] |
-| cat | 1 | [1, 3] |
-| sat | 2 | [0, 4] |
+| cat | 0 | [0.9, 0.1] |
+| dog | 1 | [0.8, 0.2] |
+| sat | 2 | [0.1, 0.9] |
 
-ID 2 fetches the `sat` row, not twice some other row. ID zero fetches `[2, 0]`,
-not zeros.
+Looking up `cat` means going to row 0 and copying `[0.9, 0.1]`; the ID only says
+where to look. `cat` is 0.14 from `dog` and 1.13 from `sat`: similar words, similar readings.
 
 These are hand-picked teaching numbers, not learned features. The table has
 three words and two numbers per word. It reappears in 03A so that only the
@@ -48,7 +49,7 @@ new operation, combining rows, needs your attention.
 
 A **one-hot** row has one box per vocabulary item: one is selected, the rest
 are zero. Multiply that checklist by the embedding table and it selects the
-same row as direct lookup. The notebook checks that equality on `cat`: both give `[1, 3]`.
+same row as direct lookup, so lookup is that multiplication without the long checklist.
 
 Every distinct pair of one-hot rows is equally far apart (1.41 in the notebook). The
 checklist distinguishes identities but says nothing about related uses.
@@ -60,21 +61,22 @@ the giant checklist; it doesn't make the table disappear.
 
 That is the first embedding job: compact features. The second needs learning.
 
-## 3. The embedding is the row, not the guess
-
-Follow `cat` through two steps. Lookup turns ID 1 into its row `[1, 3]`: that row is
-`cat`'s **embedding**. A separate prediction layer then turns the row into one score per
-possible answer. It is just another small table of weights: each answer adds up
-*reading x weight*, giving `[3, 1, 4]` for `the`, `cat` and `sat`.
-
-Both tables here were picked by hand, so `sat` wins only because of our choices. In a real
-model both start random and training adjusts both; the IDs never change. To keep a word's
-embedding, take its row from the table, not the scores.
-
 **Complaint:** what practice could give two different word rows something useful
 in common?
 
-## 4. Give the rows a reason to change
+## 3. Give the rows a reason to change
+
+Why not train the embedding table by itself? Training needs something to check
+against, and a word's readings have nothing: nobody knows what `cat`'s numbers
+should be, and "put `cat` near `dog`" assumes the very likeness we want found.
+A *guess* can be checked. So the table learns as the front door of a model that
+guesses the next word: each wrong guess is traced back to the readings it used,
+and those get nudged.
+
+Like a student's notes: nobody marks the notes, but notes that keep leading to
+wrong exam answers get rewritten. **The table is the notes; next-word guessing is
+the exam.** That's why embeddings are learned while a language model trains, never
+apart from it.
 
 The notebook supplies six questions: `cat` and `dog` each support `sat` and
 `slept`; `bird` supports `flew` and `sang`.
@@ -82,8 +84,9 @@ The notebook supplies six questions: `cat` and `dog` each support `sat` and
 This is a controlled learning game, not a claim that birds can never sleep.
 The questions are hand-picked, not extracted from the six notes.
 
-One trainable table fetches four-number input rows. A separate prediction
-layer turns each row into scores for all seven vocabulary words.
+One trainable table fetches four-number input rows. Readings alone don't predict
+anything, so a separate **prediction layer** turns each row into a score for all
+seven vocabulary words: each candidate word has one weight per reading.
 Both belong to the model, so both receive feedback and can change.
 The integer input is only an address. The fetched row is an input to the
 prediction layer, but a trainable weight of the whole model. Its random numbers
@@ -103,57 +106,21 @@ answers, and a row only learns when its word is looked up.
 The loss shows better practice answers. Direction shows which rows the job
 treated alike, not a complete measurement of meaning.
 
-After training, the notebook fetches the four-number cat row directly from
-the embedding table, then separately prints its seven prediction scores.
-The trained row is the embedding to keep, not the score list. Discarding the
-head doesn't erase what the table learned, but using it on a new job still
-needs evidence.
+The embedding to keep is the trained row in the embedding table, not the score
+list. Discarding the prediction layer doesn't erase what the table learned, but
+using it on a new job still needs evidence.
 
 Shared use can teach shared features, but it doesn't require identical rows.
 A predictor can also learn around fixed random rows. Transfer to different
 examples needs a separate test.
 
-**Complaint:** why doesn't this easy task drive the loss all the way to zero?
-
-## 5. The cat has two legitimate answers
-
-The identical `cat` input appears with two different answers. With no extra
-clue, a deterministic forward pass cannot identify which card we drew.
-
-Softmax turns raw scores into chances that add to one. The trained cat and
-dog shortlists each give roughly half to `sat` and half to `slept`.
-This is sensible uncertainty, not necessarily failed training.
-
-Choosing the biggest chance repeats the same answer. Sampling uses the whole
-spread: the recorded twelve cat draws include both `sat` and `slept`.
-The distribution stays fixed while the draws vary.
-
-The random draw is a separate decision from embedding lookup. Neither shorter
-rows nor similar rows automatically makes prediction nondeterministic.
-
-**Complaint:** if the answer says `sat`, which input row actually receives feedback?
-
-## 6. Follow one question through a fresh model
-
-The gradient probe creates another random model and asks only `cat -> sat`.
-Only the cat input embedding row receives a gradient. The target is checked
-against output scores; it is not another input lookup.
-
-Then a fresh plain SGD step changes the cat row and the predictor weights.
-Input and answer IDs remain exactly the same. A second lookup at the same
-address fetches the updated cat row. That is learning features, not editing data.
-With no momentum or weight decay in this probe, unused input rows stay unchanged;
-other optimizer settings can move them for those separate reasons.
-
-The prediction layer also receives gradients. Saying that only one embedding
-row participates does not mean only one row of every weight table changes.
-
-Fresh state matters here. Gradients from the earlier full training run would
-make it harder to isolate this one question.
+The job decides what "alike" means: here, "followed by the same words". A
+rhyming job would pull `cat` towards `hat` instead. Real language models do the same
+at scale: the embedding table is their first layer, trained along with everything else.
 
 **Complaint:** one row per word still can't tell which meaning a sentence intends.
 
-## 7. One stored row, two meanings
+## 4. One stored row, two meanings
 
 The `bark` in **the loud bark woke the cat** and in
 **the rough bark covered the tree** starts from the same stored row.
@@ -166,36 +133,10 @@ learn how surrounding words should affect each occurrence.
 Similar usage also isn't synonymy: `happy` and `sad` fit similar sentence slots
 while meaning opposite things. Nearby rows are clues, not replacement rules.
 
-**Complaint:** batching adds positions that aren't words at all.
+**Next complaint:** we wrote every practice card by hand. [03A](../../03-language-models/03A-training-skeleton-and-word-objectives.ipynb)
+lets ordinary stories write them: CBOW hides a word and guesses it from its
+neighbours. Batching sentences of different lengths, and keeping blank padding
+seats out of the score, waits for [Stage 04 Part 3A](../../../04-transformers/03a-decoder-only-language-model-theory.ipynb), where batches first need it.
 
-## 8. Blank seats must not count as evidence
-
-Unequal notes need padding to fit in one rectangle. A mask marks real seats.
-The notebook's invented losses average to **0.175** when blanks count and
-**0.300** when only real targets count. Excluding blanks changes both the sum
-and the number of graded targets.
-
-Keep three jobs apart: an input padding mask excludes blank evidence; a loss
-mask excludes blank answers; a causal mask blocks future clues. An embedding's
-padding-row setting is another input-side control, not a substitute for loss masking.
-
-In PyTorch, flatten example and position together, leaving each vocabulary score
-row beside its matching target. Flattening changes the layout, not the
-question/answer pairing.
-
-The explicit real-target average matches `ignore_index`: both measure about
-**2.3513** in this probe. Appending extra pad columns leaves that correct
-answer unchanged.
-
-Separately, an embedding's padding-row setting prevents lookup gradients for
-that input row. It doesn't remove padded output targets from loss.
-
-Watch for mixed ID maps, raw scores called probabilities, accidental gradient
-accumulation, and sampling mistaken for training.
-
-**Next complaint:** we supplied every practice pair. [03A's notebook](../../03-language-models/03A-training-skeleton-and-word-objectives.ipynb)
-will turn ordinary stories into different questions for CBOW, Skip-gram, and a
-reader/writer, each with its own data preparation.
-
-**Remember:** lookup fetches features, practice changes them, the predictor
-scores answers, and sampling draws from the chances.
+**Remember:** an ID picks a row; the row's numbers improve only because a model
+uses them to guess, and the guessing job decides which words end up alike.

@@ -1,7 +1,6 @@
 """Plotting helpers for the 02B notebook. They draw results; the ideas live in the notebook."""
 
 import matplotlib.pyplot as plt
-import numpy as np
 import torch
 from torch import nn
 
@@ -24,15 +23,4 @@ def plot_word_directions(before, after, word_to_id, words, colours=("#60a5fa", "
         panel.set_title(title, color="white")
         panel.tick_params(colors="#9ca3af")
     plt.tight_layout()
-    plt.show()
-
-
-def show_mask(mask, title):
-    # Blue cells are real words; dark cells are padding.
-    mask = np.asarray(mask)
-    fig, ax = plt.subplots(figsize=(8, 3))
-    image = ax.imshow(mask, cmap="Blues", vmin=0, vmax=1)
-    ax.set(xticks=range(mask.shape[1]), yticks=range(mask.shape[0]),
-           xlabel="Position", ylabel="Sequence", title=title)
-    plt.colorbar(image, ax=ax)
     plt.show()

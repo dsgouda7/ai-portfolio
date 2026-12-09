@@ -40,14 +40,13 @@ with `tiktoken`.
 
 What does an ID fetch, and how do those numbers become useful? Opens with the space-probe
 analogy: names don't tell you which object is Earth-like, comparable readings do, and an
-embedding is a word's readings. Then stores readings in a table (the ID picks a row, and one-hot can't express
-similarity), follows one
-value path `cat -> ID 1 -> embedding [1, 3] -> scores [3, 1, 4]` (also drawn in the
-[generated illustration](images/02-07-word-id-to-embedding-to-scores.png)), then trains an
-embedding table on six supplied practice cards: `cat` and `dog` rows end up pointing the same
-way while answer-only rows never move. It reads probability shortlists and sampling, takes one
-visible optimizer step, shows why one stored row can't separate the two meanings of `bark`,
-and proves blank padding seats add nothing to the loss.
+embedding is a word's readings. Then gives `cat`, `dog` and `sat` hand-picked readings (the ID picks a row; one-hot checklists
+put every pair equally far apart, readings put `cat` next to `dog`), then trains an
+embedding table on six supplied practice cards. It explains why a table can't be trained by itself
+(nothing to check its numbers against, only the guesses they lead to), then shows `cat` and `dog`
+rows end up pointing the same way while answer-only rows never move, leading into CBOW in 03A.
+It closes by showing why one stored row can't separate the two meanings of `bark`. Padding is
+left to Stage 04 Part 3A, where batches first need it.
 [Notebook](02B-embeddings.ipynb) · [Theory notes](notes/02B-embeddings-theory.md)
 
 ## Follow the embedding thread without backtracking
@@ -60,11 +59,11 @@ missing values or kernel state.
 |---|---|---|
 | [01B](../01-sequence-memory/01B-sequence-memory-pytorch-lab.ipynb) | Can fixed note IDs feed a trainable sequence reader? | Lookup supplies rows; the LSTM supplies phrase memory |
 | [02A](02A-tokenization.ipynb) | Where do IDs come from, even for unseen words? | BPE pieces and stable IDs for the pet notes |
-| [02B](02B-embeddings.ipynb) | What does an ID fetch, and what feedback makes it useful? | The hand-picked **lookup table** (`the`, `cat`, `sat`), then the **learning game**, `cat/dog -> sat/slept; bird -> flew/sang`, trains fresh rows on six supplied cards |
+| [02B](02B-embeddings.ipynb) | What does an ID fetch, and what feedback makes it useful? | The hand-picked **readings table** (`cat`, `dog`, `sat`), then the **learning game**, `cat/dog -> sat/slept; bird -> flew/sang`, trains fresh rows on six supplied cards |
 | [03A](../03-language-models/03A-training-skeleton-and-word-objectives.ipynb) | How can text supply the practice questions? | The same cat sentence connects lookup, pooling, and different objectives |
 
-Hand-picked, random, and trained tables are marked separately. The three-word
-lookup table is an arithmetic close-up, not another training corpus; the GPT-2
+Hand-picked, random, and trained tables are marked separately. The
+readings table is an arithmetic close-up, not another training corpus; the GPT-2
 tokenizer, controlled learning game, and later story models have separate vocabularies.
 
 IDs are registry numbers; embeddings are stored profiles across abstract learned
@@ -79,7 +78,7 @@ The two toy tokenizers live in [lib/toy_tokenizers.py](lib/toy_tokenizers.py):
 (start from letters, keep gluing the most common neighbouring pair). Code that only draws
 lives in `lib/` too, so the notebooks show just the ideas:
 [lib/bpe_animation.py](lib/bpe_animation.py) (02A's round-by-round BPE animation) and
-[lib/embedding_plots.py](lib/embedding_plots.py) (02B's direction plot and mask heatmaps).
+[lib/embedding_plots.py](lib/embedding_plots.py) (02B's direction plot).
 Checks live in [tests/](tests/) rather than in the notebooks:
 [test_notebooks.py](tests/test_notebooks.py) runs both notebooks and asserts the facts their prose
 relies on, and [test_toy_tokenizers.py](tests/test_toy_tokenizers.py) keeps 02A's inline classes in
