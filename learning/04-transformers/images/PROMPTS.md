@@ -4,18 +4,18 @@ Each image was generated from its prompt with Azure AI Foundry `MAI-Image-2.6`; 
 
 ## 04-reader-map.png
 
-Status: generated (MAI-Image-2.6)
+Status: generated (MAI-Image-2.6; regenerated for the five-Part route)
 
 Used in: README.md — Reader map: what changes in each Part
 
 > **Copilot image prompt**
 > - **Target file:** `images/04-reader-map.png`
-> - **Teaches:** You can distinguish familiar foundations from each new Transformer mechanism.
+> - **Teaches:** You can distinguish each new Transformer mechanism from deliberate reuse.
 > - **Aspect ratio:** 16:9
-> - **Prompt:** A clean hand-drawn whiteboard diagram on white, 16:9. Title at top: "Stage 04 route (teaching order, not history)". Six rounded cards in one left-to-right row joined by arrows. Card 1 (blue border): "Part 1" / "pieces and lookup rows" / tag "recap". Card 2 (orange): "Part 2" / "tokens look at tokens + position" / tag "new". Card 3 (orange): "Part 3" / "reusable block" / tag "new". Card 4 (orange with green stripe): "Part 4A / 4B" / "one growing tape (causal writing)" / tag "new + reuse". Card 5 (green with orange stripe): "Part 5A / 5B" / "source reader + target writer" / tag "reuse + new". Card 6 (green): "Part 6" / "modern block" / tag "refine + reuse". Under cards 1-3 a small caption "the cat sat on the mat"; under card 4 "aria heard"; under card 5 "source 3 1 4 1 -> target 1 4 1 3". Bottom-right legend with three swatches: blue "recap", orange "new mechanism", green "deliberate reuse". Large, sparse, correctly spelled text; nothing else.
-> - **Must show:** All six Parts; both theory/lab pairs; distinct recap, new mechanism, and deliberate reuse labels; explicit teaching-order label.
+> - **Prompt:** A clean hand-drawn whiteboard diagram on white, 16:9. Title at top: "Stage 04 route (teaching order, not history)". Five rounded cards in one left-to-right row joined by arrows. Card 1 (orange): "Part 1" / "tokens look at tokens + position" / tag "new". Card 2 (orange): "Part 2" / "reusable block" / tag "new". Card 3 (orange with green stripe): "Part 3A / 3B" / "one growing tape (causal writing)" / tag "new + reuse". Card 4 (green with orange stripe): "Part 4A / 4B" / "source reader + target writer" / tag "reuse + new". Card 5 (green): "Part 5" / "modern block" / tag "refine + reuse". Under cards 1-2 a small caption "the cat sat on the mat"; under card 3 "aria heard"; under card 4 "source 3 1 4 1 -> target 1 4 1 3". Bottom-right legend with two swatches: orange "new mechanism", green "deliberate reuse". Large, sparse, correctly spelled text; nothing else.
+> - **Must show:** All five Parts; both theory/lab pairs; distinct new mechanism and deliberate reuse labels; explicit teaching-order label.
 > - **Must not show:** invented numbers, unreadable text, decorative clutter, logos, copyrighted characters
-> - **Alt text:** Six cards show how token foundations lead to attention, blocks, causal writing, separate source memory, and modern refinements. Labels distinguish recap from new work and deliberate reuse.
+> - **Alt text:** Five cards show how attention leads to blocks, causal writing, separate source memory, and modern refinements. Labels distinguish new work from deliberate reuse.
 
 ## 04-block-family-comparison.png
 
@@ -36,7 +36,7 @@ Used in: README.md — What is inside each block family?
 
 Status: generated (MAI-Image-2.6; regenerated after accuracy review)
 
-Used in: 02-attention-and-position.ipynb — Before the dials: where the question and label come from
+Used in: 01-attention-and-position.ipynb — Before the dials: where the question and label come from
 
 > **Copilot image prompt**
 > - **Target file:** `images/04-rope-in-real-path.png`
@@ -47,18 +47,137 @@ Used in: 02-attention-and-position.ipynb — Before the dials: where the questio
 > - **Must not show:** invented numbers, unreadable text, decorative clutter, logos, copyrighted characters
 > - **Alt text:** Token states become queries, keys, and values. Only queries and keys rotate by position before scaled, masked comparison and softmax; the resulting weights blend unrotated values.
 
-## 01-text-to-trainable-vectors-pipeline.png
+## 01-attention-route.png
 
-Status: generated (MAI-Image-2.6; third attempt after accuracy review)
+Status: generated (MAI-Image-2.6; replaces a Mermaid diagram; checked for label and arrow accuracy)
 
-Used in: 01-token-embeddings-to-transformers.ipynb — 0. The Challenge (replaces the text-to-vectors Mermaid flowchart)
+Used in: 01-attention-and-position.ipynb, focused/01-attention-position-and-qkv-focused.ipynb
 
 > **Copilot image prompt**
-> - **Target file:** `images/01-text-to-trainable-vectors-pipeline.png`
-> - **Teaches:** A tokenizer turns text into reusable pieces with stable IDs; an embedder turns each ID into a trainable vector that prediction feedback can improve.
+> - **Target file:** `images/01-attention-route.png`
+> - **Teaches:** Attention turns each token's own row into a context-aware row by asking, matching and blending; position must enter where questions meet labels.
 > - **Aspect ratio:** 16:9 (2048x1152)
-> - **Prompt:** A rich, friendly, modern technical illustration in the spirit of a cloud architecture diagram, but with custom hand-crafted icons: soft isometric 3D-style icons with gentle gradients and soft shadows, on a warm off-white background with a very faint dot grid. Title across the top in clean dark sans-serif: 'From text to trainable vectors'. Nine numbered step cards laid out as a snake: a TOP ROW of five cards read left to right (steps 1 to 5), then a curved arrow goes down on the right side, then a BOTTOM ROW of four cards read RIGHT TO LEFT (steps 6 to 9). Each card is a white rounded rectangle with a small colored circular number badge in its top-left corner, one large illustrative icon in the middle and a short bold label underneath. Thick smooth teal arrows connect consecutive cards. Step cards, exactly: 1 'Raw text': an unrolled paper scroll showing the handwritten sentence 'the cat sat on the mat'. 2 'Tokenizer': a pair of silver scissors cutting a paper strip of text at the gaps between words. WORD COLOR CODE used consistently in steps 3, 4 and 6: the = blue, cat = teal, sat = purple, on = orange, mat = green. 3 'Reusable pieces': SIX rounded tiles in one single horizontal row, reading left to right exactly 'the' 'cat' 'sat' 'on' 'the' 'mat'. The word 'the' appears TWICE, as the first and the fifth tile; both are blue. Colors in order: blue, teal, purple, orange, blue, green. 4 'Stable vocabulary IDs': six luggage tags hanging from one string, reading exactly 4 5 6 7 4 8, colored in the same order: blue, teal, purple, orange, blue, green. 5 'Embedding lookup': a wooden card-catalogue cabinet with numbered drawers, one drawer pulled out and glowing, lifting out a short row of small colored cubes. 6 'Trainable vector per position': six vertical columns of small cubes standing side by side, one column per word, ALL exactly eight cubes tall. Each column is a single solid color, in order: blue, teal, purple, orange, blue, green, so the two blue columns are identical twins. 7 'Transformer computations': a glowing compact machine with interlocking gears and thin light threads crossing between six input slots. 8 'Prediction loss': an archery target with one arrow landing slightly off the bullseye and a small red gap marker between arrow and center. 9 'Backprop updates used rows': the SAME wooden card-catalogue cabinet as step 5, its pulled-out drawer showing a few rows, of which only the blue, teal, purple, orange and green rows glow and are being adjusted by a small wrench and a pencil, while other rows stay dull. A small coral pill-shaped tag in the card's top-right corner reads exactly 'same table as step 5'. Above the top row, two thin grey brackets with small grey captions: one bracket spanning cards 1 to 4 captioned 'Tokenizer: what pieces?', and one bracket spanning only card 5 captioned 'Embedder: what numbers?'. There is NO dashed arrow and no text in the gap between the rows except the single curved teal arrow from card 5 down to card 6. Color accents: teal and blue for the tokenizer steps 1 to 4, violet for embedding steps 5 and 6, amber for step 7, coral red for steps 8 and 9. Text must be sharp, horizontal, correctly spelled and fully legible; generous margins; nothing cropped.
-> - **Must show:** Exactly nine cards with the exact labels and numbers 1 to 9 in the snake order; title exact; six tiles reading the cat sat on the mat with 'the' twice; tags read 4 5 6 7 4 8; six equal-height single-color vector columns; the same color per word across tiles, tags and columns; card 9 shows the step 5 cabinet and the exact tag 'same table as step 5'; two bracket captions above the top row; all text legible and correctly spelled.
-> - **Must not show:** Any other words or numbers; logos; Azure or Microsoft icons; people or faces; real cats; mathematical formulas; neural network node-and-edge diagrams; watermarks; misspellings; cropped text; extra cards.
-> - **Alt text:** Nine illustrated steps: a sentence is cut into reusable pieces, each piece gets a stable ID, IDs pull trainable vectors from a table, a Transformer computes a prediction, the loss measures the miss, and feedback updates only the table rows that were used.
-> - **Regenerate:** save this entry as a one-item JSON manifest beside the image, then run `python scripts/generate_illustrations.py --manifest <that file> --force` from `learning/03-language-model-foundations/03-language-models`.
+> - **Prompt:** A rich, friendly, modern technical illustration in the spirit of a cloud architecture diagram, but with custom hand-crafted icons: soft isometric 3D-style icons with gentle gradients and soft shadows, on a warm off-white background with a very faint dot grid. Each step is a white rounded card with one large illustrative icon and a short bold dark label underneath. Thick smooth teal arrows connect steps. Title at top: 'How attention lets tokens talk'. Below the title, ONE horizontal row of SIX equal-width white cards joined by five teal arrows, and NO number badges anywhere. Each card has one icon and exactly one label under it. From left to right: FIRST card, label 'Token embeddings', icon: six small word tiles 'the' 'cat' 'sat' 'on' 'the' 'mat', each on a short stack of colored cubes. SECOND card, label 'Q/K/V projections', icon: three glass lenses tinted blue, amber and green, tagged 'Q', 'K', 'V'. THIRD card, label 'Compare Q with K', icon: a blue 'Q' card touching an amber 'K' card under a magnifying glass, with a spark. FOURTH card, label 'Softmax routing weights', icon: a small mixing desk with six vertical sliders, one pushed high and glowing. FIFTH card, label 'Blend V', icon: a glass bowl where green drops swirl together. SIXTH card, label 'Contextual token vectors', icon: the same six word tiles, each cube stack now multicolored. ABOVE the THIRD card only, a smaller card labelled 'Position' with a ruler icon marked 1 to 6. A dashed orange arrow points DOWN from the Position card into the top edge of the THIRD card 'Compare Q with K'. Text must be sharp, horizontal, correctly spelled and fully legible; generous margins; nothing cropped.
+> - **Must show:** Six separate cards in one row with the exact labels in order, each label once; no number badges; Position card above the third card with a dashed arrow into it only; title exact.
+> - **Must not show:** Any words or numbers other than those specified; logos; Azure, Microsoft, Meta or other brand icons; people or faces; animals; mathematical formulas; watermarks; misspellings; cropped text; extra cards.
+> - **Alt text:** Six steps: token rows pass through Q, K and V lenses, questions are compared with labels, softmax turns matches into routing weights, values are blended, and every token ends with a context-aware row. Position enters where queries meet keys.
+
+## 02-transformer-block.png
+
+Status: generated (MAI-Image-2.6; replaces a Mermaid diagram; checked for label and arrow accuracy)
+
+Used in: 02-complete-transformer-block.ipynb, focused/02-transformer-block-focused.ipynb
+
+> **Copilot image prompt**
+> - **Target file:** `images/02-transformer-block.png`
+> - **Teaches:** A Transformer block normalizes, lets tokens talk, adds the result back, then lets each token think on its own and adds that back; two express lanes keep the original signal flowing.
+> - **Aspect ratio:** 16:9 (2048x1152)
+> - **Prompt:** A rich, friendly, modern technical illustration in the spirit of a cloud architecture diagram, but with custom hand-crafted icons: soft isometric 3D-style icons with gentle gradients and soft shadows, on a warm off-white background with a very faint dot grid. Each step is a white rounded card with one large illustrative icon and a short bold dark label underneath. Thick smooth teal arrows connect steps. Title at top: 'One Transformer block (repeated, same shape in and out)'. A single left-to-right main road with seven stops: 'Token states' (six colored cube stacks), then 'Normalize' (a volume knob turned to the middle), then 'Multi-head attention' (several small spotlights shining from different angles onto the row of cube stacks), then the first circular junction labelled 'Add residual' showing a big plus sign, then 'Normalize' (the same volume knob), then 'Per-token FFN' (six separate small workbenches side by side, one per token, each with a tiny gear), then the second circular junction labelled 'Add residual' with a big plus sign. Two curved green express lanes arc ABOVE the main road: the first starts at 'Token states' and lands in the first 'Add residual' junction, skipping 'Normalize' and 'Multi-head attention'; the second starts at the first 'Add residual' junction and lands in the second 'Add residual' junction, skipping the second 'Normalize' and 'Per-token FFN'. Label the express lanes once with small green text 'residual path: the original signal skips ahead'. Small grey caption under 'Multi-head attention': 'tokens talk'. Small grey caption under 'Per-token FFN': 'each token thinks alone'. Text must be sharp, horizontal, correctly spelled and fully legible; generous margins; nothing cropped.
+> - **Must show:** Seven stops with the exact labels in order; exactly two green express lanes landing in the two plus junctions; exact title and captions.
+> - **Must not show:** Any words or numbers other than those specified; logos; Azure, Microsoft, Meta or other brand icons; people or faces; animals; mathematical formulas; watermarks; misspellings; cropped text; extra cards.
+> - **Alt text:** One Transformer block: token states are normalized, pass through multi-head attention and are added back through a residual path, then normalized again, passed through a per-token feed-forward network and added back through a second residual path.
+
+## 05-modern-decoder-forward-path.png
+
+Status: generated (MAI-Image-2.6; replaces a Mermaid diagram; checked for label and arrow accuracy)
+
+Used in: 05-modern-decoder-only-llm.ipynb
+
+> **Copilot image prompt**
+> - **Target file:** `images/05-modern-decoder-forward-path.png`
+> - **Teaches:** A modern decoder-only LLM keeps the same job (predict the next token) but swaps in RMSNorm, RoPE, grouped-query attention and SwiGLU inside each repeated block.
+> - **Aspect ratio:** 16:9 (2048x1152)
+> - **Prompt:** A rich, friendly, modern technical illustration in the spirit of a cloud architecture diagram, but with custom hand-crafted icons: soft isometric 3D-style icons with gentle gradients and soft shadows, on a warm off-white background with a very faint dot grid. Each step is a white rounded card with one large illustrative icon and a short bold dark label underneath. Thick smooth teal arrows connect steps. Title at top: 'One token through a modern decoder-only LLM'. Layout in three zones from left to right. LEFT ZONE (two cards stacked vertically): card 1 'Token IDs' (blank luggage tags) above card 2 'Tied token embeddings' (a wooden card-catalogue cabinet with a small chain-link badge). MIDDLE ZONE: one large rounded panel with a dashed violet border and a violet header text 'repeated decoder block'. Inside it, eight cards read like two lines of text: top line left to right: card 3 'RMSNorm: control scale' (a volume knob), card 4 'Q/K/V projections' (three tinted lenses with tags Q, K, V), card 5 'RoPE: mark relative position' (a compass-like dial with a rotating arrow), card 6 'Grouped-query attention: gather visible context' (several question bubbles sharing fewer filing drawers); a thin arrow returns from card 6 down to the start of the bottom line; bottom line left to right: card 7 'Residual addition' (a circular junction with a big plus sign), card 8 'RMSNorm' (the volume knob), card 9 'SwiGLU FFN: filter token features' (a row of small valves letting some beads through), card 10 'Residual addition' (the plus junction). RIGHT ZONE (two cards stacked vertically): card 11 'Vocabulary logits' (a scoreboard of vertical bars, one tallest) above card 12 'Next-token loss and backprop' (an archery target with an arrow near the center and a curved orange arrow pointing backwards). Arrows: card 2 to card 3; card 10 to card 11; card 11 down to card 12. Every card has a small circular number badge with its number 1 to 12. No other numbers anywhere. Text must be sharp, horizontal, correctly spelled and fully legible; generous margins; nothing cropped.
+> - **Must show:** Twelve cards with exact labels and badges 1-12; cards 3-10 and only those are inside the dashed panel headed 'repeated decoder block'; title exact.
+> - **Must not show:** Any words or numbers other than those specified; logos; Azure, Microsoft, Meta or other brand icons; people or faces; animals; mathematical formulas; watermarks; misspellings; cropped text; extra cards.
+> - **Alt text:** Twelve steps: token IDs fetch tied embeddings, then a repeated block applies RMSNorm, Q/K/V projections, RoPE, grouped-query attention and a residual addition, then RMSNorm, a SwiGLU feed-forward network and another residual addition; finally vocabulary logits feed the next-token loss and backpropagation.
+
+## 05-rmsnorm-vs-layernorm.png
+
+Status: generated (MAI-Image-2.6; replaces a Mermaid diagram; checked for label and arrow accuracy)
+
+Used in: 05-modern-decoder-only-llm.ipynb
+
+> **Copilot image prompt**
+> - **Target file:** `images/05-rmsnorm-vs-layernorm.png`
+> - **Teaches:** LayerNorm recenters and rescales; RMSNorm only rescales, so an offset survives while overall size is controlled.
+> - **Aspect ratio:** 16:9 (1536x864)
+> - **Prompt:** A rich, friendly, modern technical illustration in the spirit of a cloud architecture diagram, but with custom hand-crafted icons: soft isometric 3D-style icons with gentle gradients and soft shadows, on a warm off-white background with a very faint dot grid. Each step is a white rounded card with one large illustrative icon and a short bold dark label underneath. Thick smooth teal arrows connect steps. Title at top: 'Two ways to tame a token vector'. Each of the three bar charts has exactly FIVE bars and a dashed horizontal baseline labelled '0'. LEFT card 'Token vector uneven scale': five tall blue bars, all standing ON the 0 baseline, heights from left to right exactly 2, 4, 3, 1, 5 units (so bar 5 is tallest, bar 4 shortest). Two arrows fan out to the right. TOP ROW: card 'LayerNorm recenter + rescale' (a spirit level and a volume knob), arrow to result card 'mean near 0; RMS near 1' with five green bars measured from the 0 baseline, exactly: bar 1 DOWN 1 unit, bar 2 UP 1 unit, bar 3 at 0 (a thin line), bar 4 DOWN 2 units, bar 5 UP 2 units. BOTTOM ROW: card 'RMSNorm rescale only' (just a volume knob), arrow to result card 'offset remains; RMS near 1' with five green bars all standing on the 0 baseline, heights exactly 1, 2, 1.5, 0.5, 2.5 units (the input shape, just half as tall). Text must be sharp, horizontal, correctly spelled and fully legible; generous margins; nothing cropped.
+> - **Must show:** Five cards with exact labels; input bars 2,4,3,1,5 on the baseline; LayerNorm result -1,+1,0,-2,+2 around 0; RMSNorm result 1,2,1.5,0.5,2.5 on the baseline; title exact.
+> - **Must not show:** Any words or numbers other than those specified; logos; Azure, Microsoft, Meta or other brand icons; people or faces; animals; mathematical formulas; watermarks; misspellings; cropped text; extra cards.
+> - **Alt text:** A token vector with uneven scale goes two ways. LayerNorm recenters and rescales it, so its mean is near zero and RMS near one. RMSNorm only rescales it, so its offset remains while RMS is near one.
+
+## 05-swiglu-gate.png
+
+Status: generated (MAI-Image-2.6; replaces a Mermaid diagram; checked for label and arrow accuracy)
+
+Used in: 05-modern-decoder-only-llm.ipynb
+
+> **Copilot image prompt**
+> - **Target file:** `images/05-swiglu-gate.png`
+> - **Teaches:** SwiGLU lets a learned gate decide, feature by feature, how much of the candidate content passes, then projects back into the residual stream.
+> - **Aspect ratio:** 16:9 (1536x864)
+> - **Prompt:** A rich, friendly, modern technical illustration in the spirit of a cloud architecture diagram, but with custom hand-crafted icons: soft isometric 3D-style icons with gentle gradients and soft shadows, on a warm off-white background with a very faint dot grid. Each step is a white rounded card with one large illustrative icon and a short bold dark label underneath. Thick smooth teal arrows connect steps. Title at top: 'SwiGLU: a gate decides what passes'. On the left a card 'Token vector' with a stack of colored cubes. It splits into two parallel rows. TOP ROW card 'Candidate projection': a short conveyor belt carrying a row of colorful beads (the content). BOTTOM ROW card 'Gate projection + SiLU': a row of small amber valves, some open wide, some half open, some closed. Both rows meet in a card 'Feature-wise gate': each bead passes through its own valve, marked with a small multiplication sign; some beads come out bigger, some smaller, some faded. Then a card 'Output projection': a funnel narrowing back to the original width. Then a final card 'Residual stream': a calm green river flowing right. Colors: blue input, indigo content path, amber gate path, green residual stream. Text must be sharp, horizontal, correctly spelled and fully legible; generous margins; nothing cropped.
+> - **Must show:** Exactly six cards with the exact labels; two parallel paths that meet at the feature-wise gate; title exact.
+> - **Must not show:** Any words or numbers other than those specified; logos; Azure, Microsoft, Meta or other brand icons; people or faces; animals; mathematical formulas; watermarks; misspellings; cropped text; extra cards.
+> - **Alt text:** A token vector splits into candidate content and a gate path with SiLU. The gate multiplies the content feature by feature, an output projection returns it to model width, and the result joins the residual stream.
+
+## 05-gqa-groups.png
+
+Status: generated (MAI-Image-2.6; replaces a Mermaid diagram; checked for label and arrow accuracy)
+
+Used in: 05-modern-decoder-only-llm.ipynb
+
+> **Copilot image prompt**
+> - **Target file:** `images/05-gqa-groups.png`
+> - **Teaches:** Grouped-query attention lets many query heads ask different questions while sharing fewer key/value stores.
+> - **Aspect ratio:** 16:9 (1536x864)
+> - **Prompt:** A rich, friendly, modern technical illustration in the spirit of a cloud architecture diagram, but with custom hand-crafted icons: soft isometric 3D-style icons with gentle gradients and soft shadows, on a warm off-white background with a very faint dot grid. Each step is a white rounded card with one large illustrative icon and a short bold dark label underneath. Thick smooth teal arrows connect steps. Title at top: 'Grouped-query attention: 8 questions, 4 shared answer stores'. TOP ROW: eight small blue speech-bubble icons with a question mark, labelled exactly 'Q0' 'Q1' 'Q2' 'Q3' 'Q4' 'Q5' 'Q6' 'Q7', arranged in four pairs with a little gap between pairs. BOTTOM ROW: four indigo filing-cabinet icons labelled exactly 'KV group 0', 'KV group 1', 'KV group 2', 'KV group 3'. Arrows: Q0 and Q1 both point down to KV group 0; Q2 and Q3 to KV group 1; Q4 and Q5 to KV group 2; Q6 and Q7 to KV group 3. Small grey caption at the bottom: 'each pair of questions reads the same keys and values'. Text must be sharp, horizontal, correctly spelled and fully legible; generous margins; nothing cropped.
+> - **Must show:** Exactly eight query bubbles Q0-Q7 and four KV cabinets 0-3; each pair points to exactly one cabinet in order; title and caption exact.
+> - **Must not show:** Any words or numbers other than those specified; logos; Azure, Microsoft, Meta or other brand icons; people or faces; animals; mathematical formulas; watermarks; misspellings; cropped text; extra cards.
+> - **Alt text:** Eight query heads are grouped in pairs; each pair reads one shared key/value group, so four key/value groups serve eight questions.
+
+## 05-gqa-rope-attention.png
+
+Status: generated (MAI-Image-2.6; replaces a Mermaid diagram; checked for label and arrow accuracy)
+
+Used in: 05-modern-decoder-only-llm.ipynb
+
+> **Copilot image prompt**
+> - **Target file:** `images/05-gqa-rope-attention.png`
+> - **Teaches:** In the modern attention block, only queries and keys are rotated by RoPE before scoring; values carry content unrotated.
+> - **Aspect ratio:** 16:9 (2048x1152)
+> - **Prompt:** A rich, friendly, modern technical illustration in the spirit of a cloud architecture diagram, but with custom hand-crafted icons: soft isometric 3D-style icons with gentle gradients and soft shadows, on a warm off-white background with a very faint dot grid. Each step is a white rounded card with one large illustrative icon and a short bold dark label underneath. Thick smooth teal arrows connect steps. Title at top: 'Where RoPE turns: queries and keys, not values'. On the left a card 'Normalized token states' with six cube stacks. Three horizontal paths leave it. TOP PATH: card 'Query heads' (blue question bubbles), arrow to card 'RoPE' (a compass-like dial), arrow to card 'Causal scores'. MIDDLE PATH: card 'Shared key heads' (amber label tags), arrow to a second card 'RoPE' (the same dial), arrow to the SAME 'Causal scores' card. The key path ends there and does not continue anywhere else. 'Causal scores' shows a square grid where only the lower-left triangle is filled with glowing cells and the upper-right triangle is greyed out. BOTTOM PATH: card 'Shared value heads' (green content boxes) with small grey text '(not rotated)', one straight arrow to card 'Weighted values' (a glass bowl blending green content). Exactly one more arrow: from 'Causal scores' straight down into 'Weighted values'. 'Weighted values' receives exactly two arrows: one from 'Shared value heads' and one from 'Causal scores'. No arrow goes from any RoPE card to 'Weighted values'. Text must be sharp, horizontal, correctly spelled and fully legible; generous margins; nothing cropped.
+> - **Must show:** Seven cards with exact labels; RoPE only on query and key paths; key path ends at Causal scores; Weighted values receives arrows only from Shared value heads and Causal scores; title exact.
+> - **Must not show:** Any words or numbers other than those specified; logos; Azure, Microsoft, Meta or other brand icons; people or faces; animals; mathematical formulas; watermarks; misspellings; cropped text; extra cards.
+> - **Alt text:** Normalized token states feed query heads, shared key heads and shared value heads. Queries and keys are rotated by RoPE before causal scores are computed; values are not rotated, and the scores weight them to produce the output.
+
+## 05-tinymodernlm-shapes.png
+
+Status: generated (MAI-Image-2.6; replaces a Mermaid diagram; checked for label and arrow accuracy)
+
+Used in: 05-modern-decoder-only-llm.ipynb
+
+> **Copilot image prompt**
+> - **Target file:** `images/05-tinymodernlm-shapes.png`
+> - **Teaches:** TinyModernLM is a short pipeline whose shapes stay readable: IDs become 64-wide rows, two blocks keep that shape, and tied weights turn rows back into word scores.
+> - **Aspect ratio:** 16:9 (1536x864)
+> - **Prompt:** A rich, friendly, modern technical illustration in the spirit of a cloud architecture diagram, but with custom hand-crafted icons: soft isometric 3D-style icons with gentle gradients and soft shadows, on a warm off-white background with a very faint dot grid. Each step is a white rounded card with one large illustrative icon and a short bold dark label underneath. Thick smooth teal arrows connect steps. Title at top: 'TinyModernLM end to end'. Five cards in one left-to-right row joined by arrows: 1 'IDs (B,T)': a small flat grid of blank tags. 2 'Embedding (B,T,64)': a translucent 3D block of cubes. 3 '2 x ModernDecoderBlock': two stacked machine blocks with a small badge 'x2'. 4 'Final RMSNorm': a volume knob. 5 'Tied logits (B,T,64)': a scoreboard of vertical bars. A dashed violet line with a chain-link icon and the small text 'same weights' arcs HIGH ABOVE the whole row, starting on top of card 2 'Embedding (B,T,64)' (the second card) and ending on top of card 5 'Tied logits (B,T,64)' (the LAST card on the far right). It passes over cards 3 and 4 without touching them. No number badges. Text must be sharp, horizontal, correctly spelled and fully legible; generous margins; nothing cropped.
+> - **Must show:** Five cards with exact labels; the dashed 'same weights' arc connects the Embedding card and the last card Tied logits only; title exact.
+> - **Must not show:** Any words or numbers other than those specified; logos; Azure, Microsoft, Meta or other brand icons; people or faces; animals; mathematical formulas; watermarks; misspellings; cropped text; extra cards.
+> - **Alt text:** Token IDs of shape B by T become 64-wide embeddings, pass through two modern decoder blocks and a final RMSNorm, and become tied logits; the embedding and output share the same weights.
+
+## 05-config-bridge.png
+
+Status: generated (MAI-Image-2.6; replaces a Mermaid diagram; checked for label and arrow accuracy)
+
+Used in: 05-modern-decoder-only-llm.ipynb
+
+> **Copilot image prompt**
+> - **Target file:** `images/05-config-bridge.png`
+> - **Teaches:** A model configuration file is part of the model contract: it is checked, mapped to standard field names and written so the next notebook rebuilds the same architecture.
+> - **Aspect ratio:** 16:9 (1536x864)
+> - **Prompt:** A rich, friendly, modern technical illustration in the spirit of a cloud architecture diagram, but with custom hand-crafted icons: soft isometric 3D-style icons with gentle gradients and soft shadows, on a warm off-white background with a very faint dot grid. Each step is a white rounded card with one large illustrative icon and a short bold dark label underneath. Thick smooth teal arrows connect steps. Title at top: 'From teaching config to a reusable model contract'. Five cards in one left-to-right row joined by arrows: 1 'Teaching config': a clipboard listing exactly three short lines 'vocab_size', 'd_model', 'n_layers'. 2 'Validate dimensions': a ruler and a green checkmark. 3 'Map Llama-style fields': exactly three rows, each a small light tag on the LEFT with a thin arrow pointing RIGHT to a darker tag: row 1 'd_model' -> 'hidden_size'; row 2 'n_layers' -> 'num_hidden_layers'; row 3 'n_kv_heads' -> 'num_key_value_heads'. 4 'Write model-config.json': a document icon with curly braces. 5 'Next notebook rebuilds the model': a blueprint turning into a small assembled machine block. Text must be sharp, horizontal, correctly spelled and fully legible; generous margins; nothing cropped.
+> - **Must show:** Five cards with exact labels; clipboard lists vocab_size, d_model, n_layers; the three mappings point exactly d_model->hidden_size, n_layers->num_hidden_layers, n_kv_heads->num_key_value_heads; title exact.
+> - **Must not show:** Any words or numbers other than those specified; logos; Azure, Microsoft, Meta or other brand icons; people or faces; animals; mathematical formulas; watermarks; misspellings; cropped text; extra cards.
+> - **Alt text:** A teaching configuration is validated, mapped to Llama-style field names and written to model-config.json, so the next notebook can rebuild the same model.

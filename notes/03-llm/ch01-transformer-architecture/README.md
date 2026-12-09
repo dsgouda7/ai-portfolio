@@ -28,11 +28,11 @@ The [Transformer Foundations series](../../../learning/04-transformers/README.md
 
 | Part | What it builds | Key technique |
 |------|---------------|---------------|
-| Substrate | [Token Embeddings to Transformers](../../../learning/04-transformers/01-token-embeddings-to-transformers.ipynb) | Pieces, IDs, lookup rows, embedding gradients, and the ordering failure |
-| Attention | [Attention, Position, and RoPE](../../../learning/04-transformers/02-attention-and-position.ipynb) | Q/K/V, scaled attention, additive position, RoPE, and routing evidence |
-| Reusable block | [The Complete Transformer Block](../../../learning/04-transformers/03-complete-transformer-block.ipynb) | Multi-head attention, FFN, normalization, residuals, logits, and backpropagation |
-| Decoder | [Decoder-Only Language Model](../../../learning/04-transformers/04a-decoder-only-language-model-theory.ipynb) | Causal objective, aligned targets, autoregressive generation, and cache intuition |
-| Reader-writer | [Encoder-Decoder and Cross-Attention](../../../learning/04-transformers/05a-encoder-decoder-and-cross-attention-theory.ipynb) | Source encoding, cross-attention, teacher forcing, and free-running generation |
+| Substrate (Stage 03) | [Tokenization and Embeddings](../../../learning/03-language-model-foundations/02-tokenization-and-embeddings/02A-tokenization.ipynb) | Pieces, IDs, lookup rows, embedding gradients, and the ordering failure |
+| Attention | [Attention, Position, and RoPE](../../../learning/04-transformers/01-attention-and-position.ipynb) | Q/K/V, scaled attention, additive position, RoPE, and routing evidence |
+| Reusable block | [The Complete Transformer Block](../../../learning/04-transformers/02-complete-transformer-block.ipynb) | Multi-head attention, FFN, normalization, residuals, logits, and backpropagation |
+| Decoder | [Decoder-Only Language Model](../../../learning/04-transformers/03a-decoder-only-language-model-theory.ipynb) | Causal objective, aligned targets, autoregressive generation, and cache intuition |
+| Reader-writer | [Encoder-Decoder and Cross-Attention](../../../learning/04-transformers/04a-encoder-decoder-and-cross-attention-theory.ipynb) | Source encoding, cross-attention, teacher forcing, and free-running generation |
 
 **Pedagogical approach used throughout (the [Rigour Rubric](../../authoring-guidelines.md#20--rigour-rubric--the-nine-techniques-from-the-transformer-notebook)):**
 - One running example end-to-end: "the cat sat on the mat"
@@ -69,7 +69,7 @@ The [Transformer Foundations series](../../../learning/04-transformers/README.md
 
 ```bash
 # Option A: From-scratch Transformer series (PyTorch)
-code learning/04-transformers/03-complete-transformer-block.ipynb
+code learning/04-transformers/02-complete-transformer-block.ipynb
 
 # Option B: Pretrained-model exercise notebook (PyTorch + HuggingFace)
 code notes/03-llm/ch01-transformer-architecture/notebook-exercise.ipynb

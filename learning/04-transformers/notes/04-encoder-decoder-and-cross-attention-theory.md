@@ -42,7 +42,7 @@ Attention maps are diagnostics, not complete explanations. Outputs also depend o
 
 ## 3. Teacher Forcing and Free-Running Generation
 
-**Familiar training rule, separate memory:** This repeats the Part 4 training/generation distinction, now with fixed source memory and a separate target prefix. During practice, the writer receives the correct earlier target token; this is teacher forcing. During generation, it receives its own earlier choice. The source `[3, 1, 4, 1]` stays available in both cases. Supplying the previous answer is not permission to read the current answer.
+**Familiar training rule, separate memory:** This repeats the Part 3 training/generation distinction, now with fixed source memory and a separate target prefix. During practice, the writer receives the correct earlier target token; this is teacher forcing. During generation, it receives its own earlier choice. The source `[3, 1, 4, 1]` stays available in both cases. Supplying the previous answer is not permission to read the current answer.
 
 During training, the known target is shifted into aligned sequences:
 
@@ -59,7 +59,7 @@ During generation, the target is unavailable. The encoder runs once, then the de
 
 ## 4. Encoder Memory and Two Kinds of Cache
 
-**Familiar saved history, one new distinction:** Part 4 saved earlier keys and values to avoid repeating prefix work; that saved state is a cache. Here the target history still grows one token at a time. The complete source does not grow, so its memory and each layer's source keys and values can stay fixed for this request. Fixed during generation does not mean the reader's learned weights stop training.
+**Familiar saved history, one new distinction:** Part 3 saved earlier keys and values to avoid repeating prefix work; that saved state is a cache. Here the target history still grows one token at a time. The complete source does not grow, so its memory and each layer's source keys and values can stay fixed for this request. Fixed during generation does not mean the reader's learned weights stop training.
 
 Three reusable objects are easy to confuse. First, the encoder output is computed once per source and remains fixed during that request. Second, each decoder layer can project that fixed output into its own cross-attention keys and values and cache them. These are layer-specific views, not one universal key/value tensor. Third, decoder self-attention has a separate cache: every generated target token adds keys and values, so this cache grows with the prefix.
 

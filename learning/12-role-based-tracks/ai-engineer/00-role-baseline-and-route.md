@@ -77,11 +77,11 @@ If you cannot localize a model failure below the API level, complete this phase.
 ### Required or Skip with Evidence
 
 1. [PyTorch RNN Bridge](../../03-language-model-foundations/01-sequence-memory/01B-sequence-memory-pytorch-lab.ipynb)
-2. [Token Embeddings to Transformers](../../04-transformers/01-token-embeddings-to-transformers.ipynb)
-3. [Attention, Position, and RoPE](../../04-transformers/02-attention-and-position.ipynb)
-4. [The Complete Transformer Block](../../04-transformers/03-complete-transformer-block.ipynb)
-5. [Decoder-Only Language Models](../../04-transformers/04a-decoder-only-language-model-theory.ipynb)
-6. [Encoder-Decoder and Cross-Attention](../../04-transformers/05a-encoder-decoder-and-cross-attention-theory.ipynb)
+2. [Tokenization and Embeddings](../../03-language-model-foundations/02-tokenization-and-embeddings/02A-tokenization.ipynb)
+3. [Attention, Position, and RoPE](../../04-transformers/01-attention-and-position.ipynb)
+4. [The Complete Transformer Block](../../04-transformers/02-complete-transformer-block.ipynb)
+5. [Decoder-Only Language Models](../../04-transformers/03a-decoder-only-language-model-theory.ipynb)
+6. [Encoder-Decoder and Cross-Attention](../../04-transformers/04a-encoder-decoder-and-cross-attention-theory.ipynb)
 
 The [Transformer Foundations README](../../04-transformers/README.md) defines the three-part contract and fresh-kernel behavior.
 

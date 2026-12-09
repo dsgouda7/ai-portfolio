@@ -68,7 +68,7 @@ evaluation, with experiments that deliberately break it.
 [LSTM encoder-decoder](notes/03C-minimal-lstm-encoder-decoder-notes.md)
 
 The same task with attention in place of one final memory. Lives in Stage 04.
-[Transformer encoder-decoder](../../04-transformers/notes/05b-minimal-transformer-encoder-decoder-notes.md)
+[Transformer encoder-decoder](../../04-transformers/notes/04b-minimal-transformer-encoder-decoder-notes.md)
 
 ## Optional labs
 

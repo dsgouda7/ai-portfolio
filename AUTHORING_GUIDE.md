@@ -7,7 +7,7 @@
 >
 > **Gold standards:**
 > - Plain-English learning voice — [`learning/08-llm-evaluation/01-llm-evaluation-metrics-and-benchmarks.ipynb`](learning/08-llm-evaluation/01-llm-evaluation-metrics-and-benchmarks.ipynb)
-> - Mechanistic depth — [`learning/04-transformers/02-attention-and-position.ipynb`](learning/04-transformers/02-attention-and-position.ipynb)
+> - Mechanistic depth — [`learning/04-transformers/01-attention-and-position.ipynb`](learning/04-transformers/01-attention-and-position.ipynb)
 > - Narrative/business framing — [`learning/06-llm-finetuning/01-llm-finetuning-data-techniques.ipynb`](learning/06-llm-finetuning/01-llm-finetuning-data-techniques.ipynb)
 > - Notes chapter — [`notes/03-llm/ch01-transformer-architecture/README.md`](notes/03-llm/ch01-transformer-architecture/README.md)
 
@@ -556,11 +556,11 @@ When authoring or revising a chapter:
 
 ## 16 · Best-Practice Patterns from Gold Standards
 
-These patterns were extracted from `learning/04-transformers/02-attention-and-position.ipynb` and `learning/06-llm-finetuning/01-llm-finetuning-data-techniques.ipynb`, the two gold-standard chapters. They are not optional decoration — they are the techniques that make those chapters work.
+These patterns were extracted from `learning/04-transformers/01-attention-and-position.ipynb` and `learning/06-llm-finetuning/01-llm-finetuning-data-techniques.ipynb`, the two gold-standard chapters. They are not optional decoration — they are the techniques that make those chapters work.
 
 ### 16.1 The "Complaint Chain" Discovery Build
 
-*Source: RoPE animation in 02-attention-and-position.ipynb*
+*Source: RoPE animation in 01-attention-and-position.ipynb*
 
 When building a visualization or implementation iteratively, make each intermediate step a published, runnable cell, and add an explicit complaint that forces the next step. The pattern:
 
@@ -580,7 +580,7 @@ This applies "failure first" to the pedagogical artifact itself — the diagram,
 
 ### 16.2 The "Inevitable Choice" Derivation
 
-*Source: score-scaling section in 02-attention-and-position.ipynb*
+*Source: score-scaling section in 01-attention-and-position.ipynb*
 
 For every design decision (softmax, √d_k, residuals, multi-head split), instead of asserting the formula, make the choice feel forced. Two steps:
 
@@ -645,7 +645,7 @@ This prevents silent gaps: the reader always knows whether a technique was delib
 
 ### 16.6 Named Convention Equivalence Proof
 
-*Source: paired-dial RoPE implementation in 02-attention-and-position.ipynb*
+*Source: paired-dial RoPE implementation in 01-attention-and-position.ipynb*
 
 When two conventions for the same operation exist in the literature and production code (e.g., adjacent-pair RoPE vs. split-half production convention), prove their equivalence numerically before stating they are identical:
 

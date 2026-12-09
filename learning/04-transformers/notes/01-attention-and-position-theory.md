@@ -1,5 +1,7 @@
 # Attention, Position, and RoPE: Handwritten Theory Notes
 
+**Resuming Stage 03's complaint:** averaging embedding rows forgets order. `the cat sat on the mat` and `the mat sat on the cat` use the same six rows, so their average is identical ([03A's final complaint](../../03-language-model-foundations/03-language-models/03A-training-skeleton-and-word-objectives.ipynb#a-final-complaint-the-average-forgets-who-did-what)). Tokens, IDs, and embedding rows are taught in Stage 03's [tokenization and embeddings theory](../../03-language-model-foundations/02-tokenization-and-embeddings/02A-tokenization.ipynb). This Part keeps one row per position and lets the rows talk to each other.
+
 ## 1. Attention lets token positions communicate
 
 Token embeddings begin as separate rows. The vector for `cat` does not yet contain anything from `sat` or `mat`. Attention gives every token position a direct way to retrieve information from other positions.

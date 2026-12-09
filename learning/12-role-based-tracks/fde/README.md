@@ -79,11 +79,11 @@ Use the following rule throughout: skipping study never skips evidence. Prior ex
 
 Required at decision depth:
 
-1. [Token Embeddings to Transformers](../../04-transformers/01-token-embeddings-to-transformers.ipynb)
-2. [Attention, Position, and RoPE](../../04-transformers/02-attention-and-position.ipynb)
-3. [The Complete Transformer Block](../../04-transformers/03-complete-transformer-block.ipynb)
-4. [Decoder-only Language Model](../../04-transformers/04a-decoder-only-language-model-theory.ipynb)
-5. [Encoder-decoder and Cross-attention](../../04-transformers/05a-encoder-decoder-and-cross-attention-theory.ipynb)
+1. [Tokenization and Embeddings](../../03-language-model-foundations/02-tokenization-and-embeddings/02A-tokenization.ipynb)
+2. [Attention, Position, and RoPE](../../04-transformers/01-attention-and-position.ipynb)
+3. [The Complete Transformer Block](../../04-transformers/02-complete-transformer-block.ipynb)
+4. [Decoder-only Language Model](../../04-transformers/03a-decoder-only-language-model-theory.ipynb)
+5. [Encoder-decoder and Cross-attention](../../04-transformers/04a-encoder-decoder-and-cross-attention-theory.ipynb)
 4. [Fine-tuning Data Techniques](../../06-llm-finetuning/01-llm-finetuning-data-techniques.ipynb)
 5. [Fine-tuning Parameter Techniques](../../06-llm-finetuning/02-llm-finetuning-parameter-techniques.ipynb)
 6. [Fine-tuning Comparison and Decision](../../06-llm-finetuning/03-llm-finetuning-comparison-and-decision.ipynb)

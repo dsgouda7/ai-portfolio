@@ -12,7 +12,7 @@ The key rule is **future-blind, not context-free**. A token may use itself and e
 
 The notebook uses one word per token to keep the example readable. Real tokenizers usually split text into subwords. That changes sequence length, but not the next-token task.
 
-Parts 1-3 kept one cat sentence fixed so only the mechanism changed. This chapter needs several plausible continuations and repeated entities, so the notebook expands to a tiny Riverside corpus. The tensor path is unchanged; only the practice workload becomes rich enough to expose training and generation.
+Parts 1-2 kept one cat sentence fixed so only the mechanism changed. This chapter needs several plausible continuations and repeated entities, so the notebook expands to a tiny Riverside corpus. The tensor path is unchanged; only the practice workload becomes rich enough to expose training and generation.
 
 ## 2. Shapes and the decoder block
 

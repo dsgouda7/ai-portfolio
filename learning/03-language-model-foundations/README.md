@@ -16,7 +16,7 @@ Each chapter has its own setup script and notebook kernel; its README tells you 
 | Chapter | Start with | What changes |
 |---|---|---|
 | [01. Sequence memory](01-sequence-memory/README.md) | [01A notebook](01-sequence-memory/01A-sequence-memory-theory.ipynb) · [theory notes](01-sequence-memory/notes/01A-sequence-memory-theory.md) | Carry a clue through time; test RNN and LSTM memory |
-| [02. Tokenization and embeddings](02-tokenization-and-embeddings/README.md) | [02A notebook](02-tokenization-and-embeddings/02A-tokenization-and-embeddings-theory.ipynb) · [theory notes](02-tokenization-and-embeddings/notes/02A-tokenization-and-embeddings-theory.md) | Turn pet-sitter's notes into pieces, IDs, learned rows, and padded batches |
+| [02. Tokenization and embeddings](02-tokenization-and-embeddings/README.md) | [02A notebook](02-tokenization-and-embeddings/02A-tokenization.ipynb) · [theory notes](02-tokenization-and-embeddings/notes/02A-tokenization-theory.md) | Turn pet-sitter's notes into pieces, IDs, learned rows, and padded batches |
 | [03. Language models](03-language-models/README.md) | [03A notebook](03-language-models/03A-training-skeleton-and-word-objectives.ipynb) · [theory notes](03-language-models/notes/03A-training-skeleton-and-word-objectives-theory.md) | Make practice questions from text, then follow fixed windows, recurrent memory, and source attention |
 
 ### 01 — Sequence memory

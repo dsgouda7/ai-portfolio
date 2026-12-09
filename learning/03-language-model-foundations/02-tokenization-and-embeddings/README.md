@@ -24,34 +24,29 @@ pretrained model weights; `tiktoken` may fetch its vocabulary on first use.
 
 ## Main lessons, in order
 
-### 02A — Pieces, addresses, and rows
+Each notebook covers one topic, and every idea is followed straight away by the code that checks it.
 
-How does an unfamiliar word become something a model can use? Discovers byte-pair
-merging, separates a piece's ID (an address) from the compact row it selects, checks
-that one-hot selection and renumbering IDs change nothing, and exposes a padding failure.
-[Notebook](02A-tokenization-and-embeddings-theory.ipynb)
+### 02A — Tokenization: text into pieces and IDs
 
-The same story without code: why text pieces, IDs, learned rows, and the rule for
-ignoring blanks each have a different job.
-[Theory notes](notes/02A-tokenization-and-embeddings-theory.md)
+How does an unfamiliar word become something a model can use? Opens with a picture of the
+whole route from text to trainable vectors, measures letters against whole words, builds a
+frequency-sorted whole-word tokenizer, then a small `BPETokenizer` class step by step (start
+from letters, count, glue, remember). It replays the learned glue steps on the unseen
+`sleepyhead`, tries a smaller merge budget, and finishes inside GPT-2's real tokenizer
+with `tiktoken`.
+[Notebook](02A-tokenization.ipynb) · [Theory notes](notes/02A-tokenization-theory.md)
 
-### 02B — Rows that learn from feedback
+### 02B — Embeddings: from an ID to numbers that learn
 
-What feedback makes stored rows useful? Builds the small BPE loop, inspects GPT-2 with
-`tiktoken`, trains an embedding table on six supplied practice cards, reads probability
-shortlists and sampling, and takes one visible optimizer step: the stored rows change
-while the input and answer IDs stay fixed.
-[Notebook](02B-tokenization-and-embeddings-pytorch-lab.ipynb)
-
-The same table and six questions in short prose: trainable rows, probability
-shortlists, sampling, and padding checks.
-[Theory notes](notes/02B-tokenization-and-embeddings-pytorch-lab-theory.md)
-
-02B also follows one concrete value path through two actual layers:
-`cat -> ID 1 -> embedding [1, 3] -> scores [3, 1, 4]`.
-The [generated illustration](images/02-07-word-id-to-embedding-to-scores.png) and
-executable arithmetic use the same hand-picked values. It then fetches the actual
-trained model's four-number embedding separately from its seven prediction scores.
+What does an ID fetch, and how do those numbers become useful? Checks that lookup and one-hot
+selection agree (in NumPy, then PyTorch) and that renumbering IDs changes nothing, follows one
+value path `cat -> ID 1 -> embedding [1, 3] -> scores [3, 1, 4]` (also drawn in the
+[generated illustration](images/02-07-word-id-to-embedding-to-scores.png)), then trains an
+embedding table on six supplied practice cards: `cat` and `dog` rows end up pointing the same
+way while answer-only rows never move. It reads probability shortlists and sampling, takes one
+visible optimizer step, shows why one stored row can't separate the two meanings of `bark`,
+and proves blank padding seats add nothing to the loss.
+[Notebook](02B-embeddings.ipynb) · [Theory notes](notes/02B-embeddings-theory.md)
 
 ## Follow the embedding thread without backtracking
 
@@ -62,8 +57,8 @@ missing values or kernel state.
 | Step | New question | What carries forward |
 |---|---|---|
 | [01B](../01-sequence-memory/01B-sequence-memory-pytorch-lab.ipynb) | Can fixed note IDs feed a trainable sequence reader? | Lookup supplies rows; the LSTM supplies phrase memory |
-| [02A](02A-tokenization-and-embeddings-theory.ipynb) | What did lookup do, and what could teach its rows? | The **lookup microscope**, `the ___ sat`, isolates hand-picked row selection |
-| [02B](02B-tokenization-and-embeddings-pytorch-lab.ipynb) | What feedback makes stored rows useful? | The **learning game**, `cat/dog -> sat/slept; bird -> flew/sang`, trains fresh rows on six supplied cards |
+| [02A](02A-tokenization.ipynb) | Where do IDs come from, even for unseen words? | BPE pieces and stable IDs for the pet notes |
+| [02B](02B-embeddings.ipynb) | What does an ID fetch, and what feedback makes it useful? | The **lookup microscope**, `the ___ sat`, then the **learning game**, `cat/dog -> sat/slept; bird -> flew/sang`, trains fresh rows on six supplied cards |
 | [03A](../03-language-models/03A-training-skeleton-and-word-objectives.ipynb) | How can text supply the practice questions? | The same cat sentence connects lookup, pooling, and different objectives |
 
 Hand-picked, random, and trained tables are marked separately. The three-word
@@ -75,9 +70,20 @@ sensor channels. These are not literal astronomical measurements. The profile an
 numeric-trace diagrams can be rebuilt offline with the
 [sensor diagram renderer](../03-language-models/scripts/generate_sensor_analogy_diagrams.py).
 
+## Code layout
+
+The two toy tokenizers live in [lib/toy_tokenizers.py](lib/toy_tokenizers.py):
+`FrequencySortedTokenizer` (one ID per whole word, most common first) and `BPETokenizer`
+(start from letters, keep gluing the most common neighbouring pair). 02A's round-by-round BPE
+animation is drawn by [lib/bpe_animation.py](lib/bpe_animation.py), so the notebook shows only
+the tokenizer code. 02A writes both classes
+out inline so you can read every line. Offline checks in [tests/](tests/) confirm those copies
+match and that the pet notes still produce the measured merges. Run them from this directory:
+`.\.venv\Scripts\python.exe -m unittest discover -s tests -t .`
+
 ## Folders
 
-Diagrams used in both lessons, plus the
+Diagrams used in both notebooks, plus the
 [illustration manifest](images/02-illustration-prompts.json) that records each prompt
 and its accuracy checks. Regenerating an illustration uses the existing
 [image generator](../03-language-models/scripts/generate_illustrations.py), Azure CLI sign-in,

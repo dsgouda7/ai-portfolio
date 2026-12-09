@@ -144,5 +144,5 @@ two blanks: PAD in inputs (model ignores); IGNORE in targets (loss skips)
 
 **See also:** [seq2seq with an LSTM encoder-decoder](03C-minimal-lstm-encoder-decoder-notes.md)
 builds a reader and writer on these batches;
-[Transformer encoder-decoder](../../../04-transformers/notes/05b-minimal-transformer-encoder-decoder-notes.md)
+[Transformer encoder-decoder](../../../04-transformers/notes/04b-minimal-transformer-encoder-decoder-notes.md)
 replaces the reader and writer with attention.
