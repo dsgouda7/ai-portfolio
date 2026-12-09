@@ -6,7 +6,7 @@
 
 **Next:** [Stage 05 · LLM Training](../05-llm-training/README.md)
 
-This track picks up where Stage 03 left token IDs and their embedding rows. It follows one idea all the way through a Transformer: expose the need for position, let attention exchange information, let feed-forward layers refine each token, turn final vectors into vocabulary scores, and use prediction error to improve every learned step.
+This track picks up where Stage 03 ended: averaged embedding rows forget word order ([03A](../03-language-model-foundations/03-language-models/03A-training-skeleton-and-word-objectives.ipynb)), and a writer that sees only one final summary note can lose early details ([03C](../03-language-model-foundations/03-language-models/03C-recurrent-encoder-decoder-to-attention.ipynb)). It follows one idea all the way through a Transformer: expose the need for position, let attention exchange information, let feed-forward layers refine each token, turn final vectors into vocabulary scores, and use prediction error to improve every learned step.
 
 The first chapters use small sentences such as `the cat sat on the mat` because the mechanism should be understandable without a fictional business wrapper. Later chapters use the repository's local text corpus only when real data artifacts are necessary to build and train a small base model.
 
@@ -130,8 +130,8 @@ Every chapter zooms in on part of this path, then reconnects it to the whole. Eq
 
 Before Part 1, choose the route that matches your current memory:
 
-- **Full route:** complete [Stage 02 · PyTorch Foundations](../02-pytorch-foundations/README.md), including the
-  [tokenization and embedding bridge](../03-language-model-foundations/README.md).
+- **Full route:** complete [Stage 02 · PyTorch Foundations](../02-pytorch-foundations/README.md), then
+  [Stage 03](../03-language-model-foundations/README.md): 02A tokenization → 02B embeddings → 03A → 03B → 03C.
 - **Shortcut route:** run the
   [PyTorch Training Skeleton refresher](../02-pytorch-foundations/quick-refresher/pytorch-training-skeleton.ipynb).
   If its readiness check passes, continue through

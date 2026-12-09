@@ -630,49 +630,42 @@ class CoreLessonTests(unittest.TestCase):
             if cell["cell_type"] == "code"
         }
 
-    def test_catalogue_scenario_and_mapping_precede_the_training_task(self):
+    def test_section_one_recaps_02b_then_adds_only_language_model_ideas(self):
         opening = next(
             "".join(cell["source"]) for cell in self.notebook["cells"]
             if cell["cell_type"] == "markdown"
             and "".join(cell["source"]).startswith("## 1 - ")
         )
         landmarks = [
-            "Imagine you are building a catalogue of objects discovered by space probes.",
-            "#### Sensors turn an identity into a descriptive profile",
-            "#### Words can have descriptive profiles too",
+            "**Recap from [02B - Embeddings](../02-tokenization-and-embeddings/02B-embeddings.ipynb):**",
+            "#### Related words share prediction jobs",
+            "#### Why is that useful beyond finding neighbours?",
             "#### A separate question: how can a prediction task teach the profiles?",
             "1. **Prepare** integer IDs",
         ]
         positions = [opening.index(landmark) for landmark in landmarks]
         self.assertEqual(positions, sorted(positions))
+        flat = " ".join(opening.split())
         for explanation in (
-            "Object-417", "Object-892", "Earth", "size, temperature",
-            "units and scales", "| Registry identifier | Token ID:",
-            "| Sensor profile for one object | Learned embedding",
-            "| Catalogue of profiles | Embedding matrix",
-            "words do not come with physical sensors",
+            "Earth-like planets", "Only rows that are looked up learn",
             "one training exercise, not the definition of an embedding",
+            "uses the available context to score candidate answers",
+            "it does not simply choose the nearest word embedding",
+            "images/03a-01-shared-word-features.png",
         ):
             with self.subTest(explanation=explanation):
-                self.assertIn(explanation, " ".join(opening.split()))
-        self.assertIn("images/03a-object-sensor-signatures.png", opening)
+                self.assertIn(explanation, flat)
+        for removed in ("Imagine you are building a catalogue", "| Registry identifier |",
+                        "images/03a-celestial-neighborhood-principle.png", "Planets are similar"):
+            with self.subTest(removed=removed):
+                self.assertNotIn(removed, opening)
 
-    def test_analogy_reaches_relatedness_and_distinguishes_word_scores(self):
+    def test_notebook_still_bounds_what_learned_profiles_can_claim(self):
         markdown = "\n\n".join(
             "".join(cell["source"]) for cell in self.notebook["cells"]
             if cell["cell_type"] == "markdown"
         )
-        for explanation in (
-            "Earth is your **query profile**",
-            "searching for semantically related words",
-            "uses the available context to score candidate answers",
-            "it does not simply choose the nearest word embedding",
-            "broad semantic or generation quality",
-            "images/03a-celestial-neighborhood-principle.png",
-            "images/03a-01-shared-word-features.png",
-        ):
-            with self.subTest(explanation=explanation):
-                self.assertIn(explanation, " ".join(markdown.split()))
+        self.assertIn("broad semantic or generation quality", " ".join(markdown.split()))
 
     def test_core_keeps_embedding_evidence_without_the_sampling_detour(self):
         source = "\n\n".join(self.code.values())

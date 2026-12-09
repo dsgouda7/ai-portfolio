@@ -6,21 +6,28 @@ Read alongside [02B - Embeddings](../02B-embeddings.ipynb), after
 **Carry-in:** every piece now has a stable ID. An ID is an address, not a measurement.
 What does it fetch, and how do those numbers become useful?
 
-Keep two named examples apart. The **lookup microscope**, **the ___ sat**, uses
-hand-picked rows to expose selection. The **learning game**,
+Keep two named examples apart. The **lookup table** (`the`, `cat`, `sat`) uses
+hand-picked rows to show what lookup does. The **learning game**,
 **cat/dog -> sat/slept; bird -> flew/sang**, trains a fresh random table and a separate
 predictor on six supplied cards. IDs stay fixed throughout; stored weights change.
 
-## 1. An ID selects a sensor profile
+## 1. An ID is a name; an embedding is the readings
 
-Think of an ID as a celestial object's registry number, not a measurement.
-Its embedding is a stored profile across a common array of abstract sensor
-channels. Keep the readings separate, not summed into one score. Training
-learns their values; they are not literal temperature or mass measurements
-and need not have human-readable meanings. In code, one matrix row stores
-one profile. Lookup retrieves it; it does not measure the sentence afresh.
+Picture a catalogue of objects found by space probes: `Earth`, `Object-417`,
+`Object-892`. Names tell you which record you have, not which object is
+Earth-like. Give every object the same readings (size, temperature, air) and
+the question becomes easy: Object-417's readings sit close to Earth's
+(distance 0.05 after scaling each channel), Object-892's do not (1.74).
 
-Both notebooks use this exact miniature table:
+A token's ID is the name; its embedding is the readings: a short row of numbers
+that should describe how the word behaves, so that words used alike, such as
+`cat` and `dog`, end up with similar rows pointing in a similar direction.
+Nobody hands us sensors for words: the numbers start arbitrary and training must
+discover useful ones. They need not have human-readable meanings. In code, one
+matrix row stores one word's readings. Lookup retrieves it; it does not measure
+the sentence afresh.
+
+The notebook first uses this exact miniature table:
 
 | Word | Local ID | Stored row |
 |---|---:|---|
@@ -29,13 +36,7 @@ Both notebooks use this exact miniature table:
 | sat | 2 | [0, 4] |
 
 ID 2 fetches the `sat` row, not twice some other row. ID zero fetches `[2, 0]`,
-not zeros. For **the ___ sat**, the two visible IDs fetch two rows.
-The covered word is not another input.
-
-Giving `cat` ID 2 instead of 1 adds no meaning. Renumber the address book and
-move the matching rows together, and lookup returns exactly the same features.
-The notebook checks this, then shows the mistake: moving only the IDs fetches
-the wrong rows. In a predictor, output labels must use the same address book too.
+not zeros.
 
 These are hand-picked teaching numbers, not learned features. The table has
 three words and two numbers per word. It reappears in 03A so that only the
@@ -47,10 +48,10 @@ new operation, combining rows, needs your attention.
 
 A **one-hot** row has one box per vocabulary item: one is selected, the rest
 are zero. Multiply that checklist by the embedding table and it selects the
-same row as direct lookup. The notebook checks that equality.
+same row as direct lookup. The notebook checks that equality on `cat`: both give `[1, 3]`.
 
-Every distinct pair of one-hot rows is equally far apart. The checklist
-distinguishes identities but says nothing about related uses.
+Every distinct pair of one-hot rows is equally far apart (1.41 in the notebook). The
+checklist distinguishes identities but says nothing about related uses.
 
 An embedding can give each selected token a much shorter row. A 50,000-word
 vocabulary might use 32 numbers per selected row instead of 50,000 checklist
@@ -59,32 +60,16 @@ the giant checklist; it doesn't make the table disappear.
 
 That is the first embedding job: compact features. The second needs learning.
 
-## 3. Repeat the same lookup in PyTorch, then follow one word
+## 3. The embedding is the row, not the guess
 
-PyTorch's lookup fetches exactly the rows the NumPy table did: for **the ___ sat**,
-IDs zero and two fetch `[2, 0]` and `[0, 4]`, and the one-hot cross-check agrees.
+Follow `cat` through two steps. Lookup turns ID 1 into its row `[1, 3]`: that row is
+`cat`'s **embedding**. A separate prediction layer then turns the row into one score per
+possible answer. It is just another small table of weights: each answer adds up
+*reading x weight*, giving `[3, 1, 4]` for `the`, `cat` and `sat`.
 
-The vocabulary-by-width shape describes **stored weights**, not each input.
-A one-word batch supplies one integer, shape `[1]`, and gets `[1, D]` values.
-The equivalent one-hot input would have shape `[1, V]`, but lookup never
-constructs it. A scalar ID also works, returning `[D]` without a batch axis.
-An ordinary one-input linear layer would multiply the ID as a feature instead;
-it would not select an independently stored row.
-
-These local IDs are not GPT-2 IDs. The two numbers were chosen by hand, not
-learned from the notes. A compact row solves width; useful shared features
-still need practice.
-
-Follow one word all the way through: `cat` becomes integer input `[1]`.
-The embedding layer selects row `[1, 3]`. A separate two-input, three-output
-prediction layer mixes it into scores `[3, 1, 4]` for `the`, `cat`, and `sat`.
-Those score values come from hand-picked prediction weights, not training.
-
-The distinctions matter: the embedding **layer** owns the full table; one
-word's embedding is the fetched row. The predictor's scores aren't another
-name for that row. Lookup can return an embedding without making any guess.
-The notebook's sensor-profile illustration and actual PyTorch layers use
-the same numbers, so you can check every transition.
+Both tables here were picked by hand, so `sat` wins only because of our choices. In a real
+model both start random and training adjusts both; the IDs never change. To keep a word's
+embedding, take its row from the table, not the scores.
 
 **Complaint:** what practice could give two different word rows something useful
 in common?

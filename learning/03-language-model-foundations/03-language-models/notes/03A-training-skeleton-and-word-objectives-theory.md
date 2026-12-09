@@ -11,36 +11,17 @@ Use **cat sat ___ the mat**, answer **on**, from **the cat sat on the mat**, ins
 one model trained on ordinary text. The subject is the learned representation,
 not the internals of parameter registration or autograd.
 
-## 1. An address is not a feature
+## 1. Start from 02B's readings, then let text write the questions
 
-Imagine cataloguing objects discovered by space probes. Names such as
-**Object-417** and **Object-892** distinguish records, but cannot tell you which
-object resembles Earth. Nearby catalogue numbers do not imply similar objects.
+[02B](../../02-tokenization-and-embeddings/02B-embeddings.ipynb)
+([notes](../../02-tokenization-and-embeddings/notes/02B-embeddings-theory.md)) set up the picture:
+a token ID is a name, its embedding is the word's readings, and comparing rows finds related
+words the way comparing readings finds Earth-like planets. But 02B wrote its six practice cards
+by hand. This chapter lets ordinary text write thousands of them.
 
-Equip the probes with sensors. Each object now has a profile: size, temperature,
-atmospheric composition. Compare the same channels with Earth's readings,
-accounting for their units and scales. The measurements supply evidence the
-names could not. Similarity on these channels is not proof of habitability.
-
-| Space catalogue | Word representation |
-|---|---|
-| Registry ID selects an object's record | Token ID selects a word's row |
-| Sensor profile describes an object | Embedding supplies a word's numerical features |
-| Same sensor layout for every object | Same feature-coordinate layout for every row |
-| One profile per catalogue entry | One row per vocabulary entry |
-
-This explains representation, not a missing-object prediction task. Words have no
-physical sensors. Choose the number of feature coordinates, not a human meaning
-for each one. Values start random, written in pencil; training shapes them.
-A useful property may be spread across several coordinates.
-
-Take the analogy to its conclusion: Earth's profile is a query for similar
-planets; cat's learned profile is a query for related words. Geometry can reflect
-semantic and grammatical relationships, not just identity. Related does not mean
-synonymous: even hot and cold share many contexts.
-
-CBOW gives the profiles a training job: predict a missing word from surrounding
-clues. Context-based prediction is not a nearest-embedding search.
+Related does not mean synonymous: even hot and cold share many contexts. And a neighbour is
+not a prediction: CBOW gives the rows a training job, predicting a missing word from the
+surrounding clues, and that context-based prediction is not a nearest-embedding search.
 
 **Complaint:** we reserved space for features, but who supplies their initial values?
 

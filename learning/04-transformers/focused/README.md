@@ -10,8 +10,8 @@ Answer these before taking the shortcut. For any **no**, use the linked explanat
 
 | Can you explain this in your own words? | If not, return to |
 |---|---|
-| Why is a token ID an address rather than a numerical meaning? | [Stage 03 tokenization and embeddings theory](../../03-language-model-foundations/02-tokenization-and-embeddings/02A-tokenization.ipynb) |
-| How does an ID retrieve a trainable vector row, and how can loss change it? | [Stage 03 tokenization and embeddings PyTorch lab](../../03-language-model-foundations/02-tokenization-and-embeddings/02B-embeddings.ipynb) |
+| Why is a token ID an address rather than a numerical meaning? | [Stage 03 · 02B Embeddings](../../03-language-model-foundations/02-tokenization-and-embeddings/02B-embeddings.ipynb) |
+| How does an ID retrieve a trainable vector row, and how can loss change it? | [Stage 03 · 02B Embeddings](../../03-language-model-foundations/02-tokenization-and-embeddings/02B-embeddings.ipynb) |
 | What does a recurrent state remember, and why can a single summary make source details hard to access? | [Stage 03 sequence memory](../../03-language-model-foundations/01-sequence-memory/README.md) and [model evolution](../../03-language-model-foundations/03-language-models/README.md) |
 | Why might a reader process a complete source before a writer makes a separate answer? | [Existing seq2seq foundations](../../03-language-model-foundations/03-language-models/03A-training-skeleton-and-word-objectives.ipynb) |
 | During practice, why is the correct previous target allowed but the current answer forbidden? What changes during generation? | [Stage 03 model evolution](../../03-language-model-foundations/03-language-models/README.md) and [canonical Part 3A](../03a-decoder-only-language-model-theory.ipynb) |
