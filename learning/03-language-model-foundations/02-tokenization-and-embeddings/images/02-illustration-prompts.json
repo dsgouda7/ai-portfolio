@@ -29,15 +29,6 @@
     "aspect_ratio": "16:9"
   },
   {
-    "filename": "02-03-id-selects-a-sensor-profile.png",
-    "semantic_anchor": "02A section 3 - Token IDs address static rows",
-    "prompt": "Landscape 16:9 educational diagram, cream background, navy labels, teal and purple outlined cards. Show token ' cat' with registry ID 3797 selecting a stored abstract sensor profile [e1, e2, ..., eD], then later sentence-context processing. State GPT-2 tokenizer vocabulary size 50,257. Below, the two sentences 'the loud bark woke the cat' and 'the rough bark covered the tree' both identify the same starting bark profile. Abstract learned sensor channels, not literal temperature or mass readings. Keep numerical readings symbolic, not fabricated measurements.",
-    "acceptance_criteria": "ID identifies; profile supplies features; both bark occurrences share a starting profile; later processing supplies context. Rebuild exact local rendering with generate_sensor_analogy_diagrams.py.",
-    "prohibited_content": "Literal physical measurements, fabricated sensor values, named semantic dimensions, different starting profiles for the two barks, ID arithmetic, claims that tokenizer inspection loads model weights.",
-    "alt_text": "Registry ID 3797 identifies the cat piece and selects its stored abstract sensor profile. Both meanings of bark share a starting profile; later context processing distinguishes occurrences.",
-    "aspect_ratio": "16:9"
-  },
-  {
     "filename": "02-05-practice-nudges-rows.png",
     "semantic_anchor": "02B section 3 - Random rows can identify words. Can we make them more useful?",
     "prompt": "Landscape 16:9 educational diagram with navy labels and teal/purple cards. Fixed cat registry ID selects its four-channel sensor profile, which feeds a separate predictor and word scores. Compare with sat. Two orange feedback arrows update the cat input profile and predictor weights, never the ID. State that unused dog and bird input profiles stay unchanged in the isolated plain-SGD probe. No invented numerical profile values or scores.",

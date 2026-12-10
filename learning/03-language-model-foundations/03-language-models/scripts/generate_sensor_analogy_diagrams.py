@@ -1,4 +1,4 @@
-"""Rebuild the registry, sensor-profile and observatory diagrams locally."""
+"""Rebuild the sensor-profile and observatory diagrams locally."""
 
 from pathlib import Path
 import argparse
@@ -51,27 +51,6 @@ def save(figure, path: Path):
     figure.savefig(path, dpi=140, facecolor=figure.get_facecolor())
     plt.close(figure)
     print(f"Saved {path.name}")
-
-
-def registry():
-    figure, axis = canvas("An ID identifies. A sensor profile supplies features.")
-    card(axis, 0.03, 0.57, 0.20, 0.20, "Token: ' cat'\nRegistry ID: 3797")
-    card(axis, 0.33, 0.57, 0.28, 0.20,
-         "Stored profile\n[e1, e2, ..., eD]\nOne reading per channel")
-    card(axis, 0.72, 0.57, 0.24, 0.20,
-         "Later processing\nuses the profile\nwith sentence context", PURPLE)
-    arrow(axis, (0.25, 0.67), (0.31, 0.67))
-    arrow(axis, (0.63, 0.67), (0.70, 0.67))
-    axis.text(0.5, 0.47, "GPT-2's tokenizer: 50,257 registry entries; ID size is not meaning",
-              ha="center", color=NAVY, fontsize=13)
-    card(axis, 0.03, 0.18, 0.28, 0.17, "the loud bark\nwoke the cat")
-    card(axis, 0.38, 0.18, 0.24, 0.17, "Same bark ID\nSame starting profile")
-    card(axis, 0.69, 0.18, 0.28, 0.17, "the rough bark\ncovered the tree")
-    arrow(axis, (0.33, 0.265), (0.36, 0.265))
-    arrow(axis, (0.67, 0.265), (0.64, 0.265))
-    axis.text(0.5, 0.07, "Abstract learned channels, not literal temperature or mass readings.",
-              ha="center", color=ORANGE, fontsize=13)
-    save(figure, TOKEN_IMAGES / "02-03-id-selects-a-sensor-profile.png")
 
 
 def learning():
@@ -346,7 +325,6 @@ if __name__ == "__main__":
     parser.add_argument("--chapter02", action="store_true", help="Explicitly rebuild sibling Chapter 02 assets.")
     args = parser.parse_args()
     if args.chapter02:
-        registry()
         learning()
     object_signatures()
     sentence_illustrations()

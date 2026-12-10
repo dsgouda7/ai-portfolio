@@ -55,12 +55,21 @@ class EmbeddingsNotebookTests(unittest.TestCase):
         one_hot = ns["one_hot"]
         self.assertEqual(torch.dist(one_hot["cat"], one_hot["dog"]), torch.dist(one_hot["cat"], one_hot["sat"]))
 
+    def test_one_correction_raises_the_right_answer_and_leaves_other_rows_alone(self):
+        self.assertGreater(self.ns["score_after"], self.ns["score_before"])
+        self.assertFalse(self.ns["dog_moved"])
+
     def test_training_brings_cat_and_dog_together_and_leaves_answer_rows_alone(self):
         ns = self.ns
         similarity = ns["direction_similarity"]
         self.assertLess(ns["losses"][-1], ns["losses"][0])
         self.assertGreater(similarity(ns["after"], "cat", "dog"), similarity(ns["after"], "cat", "bird"))
         self.assertTrue(torch.equal(ns["before"][ns["word_to_id"]["sat"]], ns["after"][ns["word_to_id"]["sat"]]))
+
+    def test_same_ingredient_leans_towards_its_neighbour(self):
+        cook = self.ns["cook"]
+        self.assertGreater(cook("bark", "loud")[0], cook("bark", "loud")[1])
+        self.assertGreater(cook("bark", "rough")[1], cook("bark", "rough")[0])
 
 
 if __name__ == "__main__":

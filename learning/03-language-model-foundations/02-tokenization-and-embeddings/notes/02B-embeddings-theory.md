@@ -92,7 +92,16 @@ The integer input is only an address. The fetched row is an input to the
 prediction layer, but a trainable weight of the whole model. Its random numbers
 are drawn once at setup, then reused and updated, not redrawn for each word.
 
-After 250 updates, the recorded loss falls from about **2.0201 to 0.6932**.
+A score is a match. Multiply `cat`'s readings by a candidate's profile slot by
+slot and add: with `cat` = [0.2, 0.8], `sat` = [0.9, 0.1] scores 0.26 and
+`flew` = [0.1, 0.9] scores 0.74, so the model guesses `flew`. The card says `sat`.
+The miss nudges `cat`'s row towards `sat`'s profile and away from `flew`'s; half a
+step gives [0.6, 0.4], and now `sat` wins 0.58 to 0.42. `dog` has the same answers,
+so its corrections pull it towards the same profiles. That is the whole mechanism.
+
+After 250 updates, the recorded loss falls from about **2.0201 to 0.6932**. It
+can't reach zero: every word has two right answers, so the best bet is 50/50,
+which costs ln 2 = 0.6931.
 The cat/dog row distance changes from about **3.2438 to 3.0296**, which
 sounds like almost nothing happened.
 
@@ -120,15 +129,25 @@ at scale: the embedding table is their first layer, trained along with everythin
 
 **Complaint:** one row per word still can't tell which meaning a sentence intends.
 
-## 4. One stored row, two meanings
+## 4. Same ingredient, different dish
 
-The `bark` in **the loud bark woke the cat** and in
-**the rough bark covered the tree** starts from the same stored row.
-Lookup sees an identity, not the sentence.
+The `bark` in **the loud bark woke the cat** and in **the rough bark covered the
+tree** fetches the same stored row: same word, same ID, same row. Think of the
+embedding as a raw ingredient and the sentence as the dish. The ingredient never
+changes; the dish gets its flavour from what it's cooked with. The cooking is done
+by the layers after lookup, an RNN's running memory (03B) or attention in a
+Transformer (Stage 04), which produce new numbers for each occurrence.
 
-Adding different neighbours changes the result in the notebook's small demonstration.
-That mixing rule is hand-written, not trained understanding. Later models
-learn how surrounding words should affect each occurrence.
+Training shapes the ingredient to be useful in every dish. A word with two
+meanings is corrected by both kinds of sentence, so its row is a mix, leaning
+towards the more common meaning (`bank`: mostly money, sometimes river). It
+doesn't pick a meaning; it gives the sentence a good place to start.
+
+In the notebook, averaging `bark` [0.6, 0.4] with `loud` gives [0.75, 0.25] (leans
+dog), and with `rough` gives [0.35, 0.65] (leans tree). Averaging with one
+neighbour is the crudest recipe: it can't tell which words matter or look far.
+Learning that is the job of RNN memory and attention. In a Transformer the
+ingredient also stays in the dish: each layer adds context on top of the word's row.
 
 Similar usage also isn't synonymy: `happy` and `sad` fit similar sentence slots
 while meaning opposite things. Nearby rows are clues, not replacement rules.

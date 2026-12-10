@@ -45,7 +45,8 @@ put every pair equally far apart, readings put `cat` next to `dog`), then trains
 embedding table on six supplied practice cards. It explains why a table can't be trained by itself
 (nothing to check its numbers against, only the guesses they lead to), then shows `cat` and `dog`
 rows end up pointing the same way while answer-only rows never move, leading into CBOW in 03A.
-It closes by showing why one stored row can't separate the two meanings of `bark`. Padding is
+It closes with the ingredient-and-dish picture: `bark` has one stored row, and later
+layers add the meaning each sentence needs. Padding is
 left to Stage 04 Part 3A, where batches first need it.
 [Notebook](02B-embeddings.ipynb) · [Theory notes](notes/02B-embeddings-theory.md)
 
