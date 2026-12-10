@@ -27,14 +27,21 @@ This track starts where that story left off: an average of word rows cannot tell
 
 ### Part 1 — Attention, position, and RoPE
 
-Lets each position pull useful information from the others, then shows why word
-order must be added back in, first by adding position and then by rotating (RoPE).
+Lets each position pull useful information from the others, explains why finding a clue
+and delivering it use different views, then adds word order with position and RoPE.
 [Notebook](01-attention-and-position.ipynb) · [Theory notes](notes/01-attention-and-position-theory.md)
+
+Each idea has a `# Compute:` cell holding the mechanism (attention, position, RoPE, scaling)
+in plain loops and small functions, followed by a `# Draw:` cell that only calls the
+[plot and animation helpers](lib/attention_visuals.py). Basic Python is enough to read the Compute cells.
+The setup cell finds these helpers whether the kernel starts at the repository root
+or in this stage folder; there is no need to change the working directory.
 
 ### Part 2 — The complete Transformer block
 
-Combines several attention views with private per-word processing and protected
-learning paths into one reusable block, then turns its output into word scores and a loss.
+Shows why separate attention heads can keep different lookups available, then combines
+them with private per-word processing and protected learning paths in one reusable block.
+Finally, it turns the output into word scores and a loss.
 [Notebook](02-complete-transformer-block.ipynb) · [Theory notes](notes/02-complete-transformer-block-theory.md)
 
 ### Part 3A — Why a decoder-only model works
@@ -80,6 +87,12 @@ running memory, and reader/writer roles. Three self-contained notebooks with a r
 [Focused Transformer route](focused/README.md)
 
 ## Folders
+
+Notebook helper code, including Part 1's plots and animations.
+[lib/](lib/)
+
+Offline notebook-setup and visual-helper checks live in [tests/](tests/). From this stage folder, run
+`python -m unittest tests.test_attention_visuals`.
 
 Diagrams and animations used in the lessons. `PROMPTS.md` records how each generated image was made.
 [images/](images/) · [Image prompts](images/PROMPTS.md)

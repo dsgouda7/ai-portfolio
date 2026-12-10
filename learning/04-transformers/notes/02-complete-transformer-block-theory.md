@@ -24,9 +24,23 @@ The outer shape stays `(batch, sequence, model width)`. The meaning at each toke
 
 ## 2. Multi-head attention preserves several routing views
 
-One attention head produces one query-key routing table. A sentence may contain several useful relationships at once: nearby syntax, repeated references, object-action links, and longer-range dependencies.
+Imagine `sat` in `the cat sat on the mat` looking for two clues: `cat` for **who**, and `mat`
+for **where**. One lookup gives `sat` one set of weights. A half-and-half choice mixes the two
+clues; it is not the same as keeping a `cat` lookup and a `mat` lookup side by side.
 
-Multi-head attention gives each head independent query, key, and value projections. Every head receives the full input state, projects it to a narrower head width, retrieves context, and returns a result.
+The notebook makes that difference visible with made-up one-number messages. A half-and-half
+mixture of `2` from `cat` and `8` from `mat` is `5`. A mixture of `4` and `6` is also `5`:
+the single result cannot tell those pairs apart. Keeping the two lookups separate gives
+`[2, 8]` or `[4, 6]` instead. The ideal zero-and-one weights are hand-picked: finite softmax
+scores only approach them. These are pictures of the routing choices, not evidence that an
+untrained model has learned who or where.
+
+Each separate lookup is an **attention head**. It makes its own question, labels, and deliveries
+(Q, K, and V), so it can produce its own set of weights over the same token positions.
+**Multi-head attention** runs several such lookups in parallel. Every head receives the full
+input state, converts it to narrower views, retrieves context, and returns a result. A head is
+not assigned to one word: it makes a separate set of weights for every position. The results are
+placed side by side, then a learned output conversion can mix them.
 
 ```text
 input                    (B, S, D)
@@ -36,9 +50,16 @@ weighted values          (B, H, S, D/H)
 concatenate + project    (B, S, D)
 ```
 
+The implementation packs each kind of conversion into one larger matrix, then splits its output
+into heads. The input itself is not cut into separate pieces before each head can see it.
 Model width must divide evenly by head count. More heads are not automatically better. With model width 128, four heads give each head width 32; sixteen heads leave width 8. More heads provide more routing tables, but each table works with a narrower feature view.
 
-The notebook's two-pattern diagnostic demonstrates capacity, not learned specialization. An identity head reconstructs identity with zero error but misses the `cat <-> mat` relation; the relation head does the reverse. One compromise table pays error on both jobs. Separate heads let incompatible routing patterns coexist. In a trained model, roles may overlap and need not have tidy human labels.
+The notebook's two-pattern diagnostic demonstrates routing capacity, not learned specialization.
+An identity head reconstructs identity with zero error but misses the `cat <-> mat` relation;
+the relation head does the reverse. One compromise table pays error on both jobs. Separate
+heads let incompatible routing patterns coexist. This does not prove a single head cannot solve
+the same task: its values, later transformations, and additional layers also matter. In a trained
+model, head roles may overlap and need not have tidy human labels.
 
 ## 3. The FFN is each token's private workspace
 
@@ -156,7 +177,7 @@ The block components are shared. Masks and the source/target boundary change how
 
 ## 10. Practical failure modes
 
-- **Using one head for every relation:** independent heads provide separate routing capacity.
+- **Expecting one set of weights to be two different lookups at once:** independent heads provide separate routing capacity.
 - **Assuming heads must be interpretable:** inspect behavior, but do not turn a heatmap into a causal explanation.
 - **Removing the FFN:** attention can route information but loses private nonlinear processing.
 - **Changing model width inside a sublayer:** residual addition requires matching outer shapes.

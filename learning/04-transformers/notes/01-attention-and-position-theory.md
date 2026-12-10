@@ -20,13 +20,26 @@ Softmax makes routing weights positive and makes each row sum to one. Attention 
 
 ## 2. Q, K, and V separate three roles
 
-Every token is projected into three learned views:
+In `the cat sat on the mat`, imagine `sat` looking for who might be sitting. Comparing
+`sat`'s entire row with every other entire row finds similarity to an action, but the useful
+clue might be a living thing. What a word is like and what it needs to find are different jobs.
+
+Give each token three views of its current row:
 
 - **Query:** what information am I looking for?
 - **Key:** what kind of information do I advertise?
 - **Value:** what information do I deliver if selected?
 
-A query-key match controls routing. It does not directly specify the content returned. That distinction lets a token advertise one property in its key while sending a different collection of features in its value.
+A query-key match controls where attention looks. The value carries what gets delivered. Think
+of a drawer label and its contents: the label helps you decide which drawer to open; it does not
+have to contain everything inside. The same three conversions are applied to every position; in
+a trained model their weights are learned.
+
+In the notebook's hand-set example, `sat` compares with each word's *alive* slider. `cat`
+receives about 0.264 of the weight, while `mat` receives about 0.164. Keeping that route fixed
+while changing the value view changes the information received. These hand-picked numbers show
+the flexibility of separate roles; they do not show learned sentence understanding. Plain
+attention can also use the original rows directly.
 
 The operation order is:
 
@@ -72,6 +85,8 @@ Before the dials, think of `cat` asking for context. Its query is a learned ques
 
 RoPE acts after queries and keys are projected and split into heads. It treats each adjacent feature pair as a tiny two-dimensional dial.
 
+A pair is two neighbouring numbers inside one vector: inside one query, or inside one key, never one from each. In the notebook's crude first version, `cat`'s key is its embedding row `[0.95, 0.75, 0.15, 0.10]`, so pair 0 is `(0.95, 0.75)` and pair 1 is `(0.15, 0.10)`. One number cannot turn; it can only grow, shrink, or flip sign. Two numbers make an arrow on a flat plane, and an arrow can turn without changing length. Query pair 0 meets key pair 0 only later, when the score is computed.
+
 ```text
 position 0 -> no turn
 position 1 -> one step at this pair's speed
@@ -88,6 +103,8 @@ one dial
 -> stacked dials across positions
 -> complaint: snapshots hide motion
 -> animation
+-> complaint: unit arrows hide what happens to real numbers
+-> cat's actual key, turned position by position
 ```
 
 The failed attempts matter because they reveal what the final picture must explain.
@@ -113,13 +130,17 @@ The cache stores layer-specific keys and values, not final predictions. RoPE cha
 
 ## 7. Why score scaling matters
 
-Wider random query/key vectors tend to produce larger dot products. If raw scores grow with width, softmax becomes nearly one-hot before the model has learned a good reason to be confident. Near saturation, useful gradients shrink.
+Softmax reacts to how far apart scores are. Take `cat`'s scores from the notebook and stretch them 8 times further apart: the order stays the same, but `cat`'s attention to itself jumps from 0.354 to 0.968 and `mat` falls from 0.230 to 0.031. Attention becomes all-or-nothing for no reason except the size of the numbers.
 
-Scaled dot-product attention divides scores by the square root of head width before softmax:
+That hurts twice. Attention looks sure of itself before it has learned anything. And learning gets stuck: like a dimmer switch pushed against its end-stop, a weight near 0 or 1 barely moves when its score is nudged. The notebook measures this "room to move" as `p × (1 - p)` added up over the weights; stretching dropped it from 0.777 to 0.061.
+
+What stretches scores in a real model is width. A score adds up one product per number, and adding more numbers is like adding more coin flips: the total wanders further from zero, but only like the square root of the count, because ups and downs partly cancel. Random scores measured about 2, 4, 8 and 16 for widths 4, 16, 64 and 256.
+
+So the fix is to divide every score by the square root of the width:
 
 `attention = softmax(QK^T / sqrt(head_width)) V`
 
-The formula matters less than the effect. As width grows, unscaled attention becomes falsely confident and the softmax slope `p(1-p)` collapses. Scaled attention keeps both peak confidence and sensitivity roughly stable. Scaling protects the learning signal; it is not cosmetic normalization.
+Dividing by the full width would shrink too much: every key drifts towards the same weight, and attention turns back into the plain average that could not tell who sat on whom. With 12 random keys, the top weight went from 0.471 to 0.930 with no scaling, stayed between 0.277 and 0.293 with square-root scaling, and slid from 0.168 to 0.092 when dividing by the width. Only the square root keeps attention behaving the same at every width. Scaling protects the learning signal; it is not cosmetic.
 
 ## 8. Masks change which routes are legal
 
@@ -142,4 +163,4 @@ RoPE and masking solve different problems:
 - **Masking after softmax:** illegal routes may retain probability.
 - **Reading one heatmap as reasoning:** attention is one routing stage in a larger computation.
 
-The durable model is: **Q asks, K advertises, V delivers; position makes order visible; RoPE turns Q/K pairs so their comparison exposes relative gaps; scaling and masks keep routing numerically useful and legally constrained.**
+The durable model is: **Q asks, K advertises, V delivers; position makes order visible; RoPE turns the number pairs inside each Q and K so their comparison exposes relative gaps; scaling and masks keep routing numerically useful and legally constrained.**
