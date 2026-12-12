@@ -29,6 +29,8 @@ This track starts where that story left off: an average of word rows cannot tell
 
 Lets each position pull useful information from the others, explains why finding a clue
 and delivering it use different views, then adds word order with position and RoPE.
+It closes the attention story by measuring the limitation of one shared set of mixing
+weights and running the same lookup in parallel: multi-head attention.
 [Notebook](01-attention-and-position.ipynb) · [Theory notes](notes/01-attention-and-position-theory.md)
 
 Each idea has a `# Compute:` cell holding the mechanism (attention, position, RoPE, scaling)
@@ -39,8 +41,8 @@ or in this stage folder; there is no need to change the working directory.
 
 ### Part 2 — The complete Transformer block
 
-Shows why separate attention heads can keep different lookups available, then combines
-them with private per-word processing and protected learning paths in one reusable block.
+Reuses Part 1's multi-head attention, implements its full split-and-combine step, then
+adds private per-word processing and protected learning paths in one reusable block.
 Finally, it turns the output into word scores and a loss.
 [Notebook](02-complete-transformer-block.ipynb) · [Theory notes](notes/02-complete-transformer-block-theory.md)
 
@@ -106,7 +108,7 @@ The handwritten theory notes and quick revision notes listed above.
 
 | Part | The question it answers | Familiarity signpost |
 |---|---|---|
-| 1 | How can `cat` retrieve useful information and distinguish position? | **New mechanism:** attention and position; Stage 03 embedding rows are deliberate reuse. |
+| 1 | How can words gather context, notice position, and use different mixing weights at once? | **New mechanism:** attention, position, and the move from one head to several; Stage 03 embedding rows are deliberate reuse. |
 | 2 | How do several lookups and private token refinements become one trainable block? | **New mechanism:** complete block; attention is deliberate reuse. |
 | 3A | How can a model practise next-token prediction without reading the answer? | **New mechanism:** future-blind visibility; shifting and training/generation are deliberate reuse. |
 | 3B | How do those rules survive batching, generation, and saved attention history? | **Deliberate reuse:** implement and check Part 3A's contracts. |
@@ -157,8 +159,8 @@ point for those mechanics.
 
 | Part | Artifact | Start with the job | End with the evidence |
 |---|---|---|---|
-| [1. Attention, Position, and RoPE](01-attention-and-position.ipynb) · [Theory](notes/01-attention-and-position-theory.md) | Let token positions retrieve useful context | Minimal attention, permutation failure, additive position, RoPE, Q/K/V, and scaling | Makes contextual routing and relative position visible before block complexity |
-| [2. The Complete Transformer Block](02-complete-transformer-block.ipynb) · [Theory](notes/02-complete-transformer-block-theory.md) | Build one reusable shape-preserving unit | Multi-head attention, FFN, normalization, residuals, logits, loss, and backpropagation | Shared foundation for every Transformer family |
+| [1. Attention, Position, and RoPE](01-attention-and-position.ipynb) · [Theory](notes/01-attention-and-position-theory.md) | Let token positions retrieve useful context | Minimal attention, permutation failure, additive position, RoPE, Q/K/V, scaling, and independent heads | Shows why one shared mixing choice can trade off clues and how separate lookups change that |
+| [2. The Complete Transformer Block](02-complete-transformer-block.ipynb) · [Theory](notes/02-complete-transformer-block-theory.md) | Build one reusable shape-preserving unit | Reuse multi-head attention; add FFN, normalization, residuals, logits, loss, and backpropagation | Shared foundation for every Transformer family |
 | 3A | [Decoder-Only Theory Notebook](03a-decoder-only-language-model-theory.ipynb) · [Handwritten Theory](notes/03-decoder-only-language-model-theory.md) | Make one growing tape future-blind | Causal objective, shifted labels, three mask jobs, serial generation, temperature/top-k, and cache economics |
 | 3B | [Decoder-Only PyTorch Lab](03b-decoder-only-language-model-lab.ipynb) | Implement the Part 3A contracts | `Dataset`/`DataLoader`/collation, loss flattening, generation boundaries, and cache parity |
 | 4A | [Encoder-Decoder Theory Notebook](04a-encoder-decoder-and-cross-attention-theory.ipynb) · [Handwritten Theory](notes/04-encoder-decoder-and-cross-attention-theory.md) | Read one sequence and write another | Mean-pooling bottleneck, addressable source memory, cross-attention, exposure bias, and cache roles |

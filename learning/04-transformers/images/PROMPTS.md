@@ -1,6 +1,33 @@
 # Image Prompts
 
-Each image was generated from its prompt with Azure AI Foundry `MAI-Image-2.6`; regenerate by editing the prompt and rerunning the generator. Pending images stay as placeholders until a file exists.
+Unless noted otherwise, images were generated from their prompts with Azure AI Foundry
+`MAI-Image-2.6`. Individual entries identify other or unspecified generators. Pending images
+stay as placeholders until a file exists.
+
+## 02-robot-block-workshop.png
+
+Status: generated with the available image-generation tool (model not exposed); transparent
+edges flattened onto a warm off-white background.
+
+Used in: 02-complete-transformer-block.ipynb, alongside the exact block diagram.
+
+> **Image prompt**
+> - **Target file:** `images/02-robot-block-workshop.png`
+> - **Teaches:** A playful workshop analogy for a block that gathers context, preserves earlier information, and processes each token separately.
+> - **Aspect ratio:** Wide landscape, approximately 16:9.
+> - **Prompt:** Create one original PNG illustration for the target file `learning/04-transformers/images/02-robot-block-workshop.png`.
+>
+>   Semantic anchor: a humorous, beginner-friendly companion to a technically correct pre-normalized Transformer block diagram. The reader already knows the sentence 'the cat sat on the mat'. The six colored tiles in the image represent its six token positions. The image is a metaphor for the forward pass of ONE Transformer block, not a fictional character or a literal depiction of neural-network hardware.
+>
+>   Aspect ratio: wide landscape, approximately 16:9. Make it richly illustrated, charming, highly legible, with a warm off-white background, subtle dot-grid, soft teal and green accents, appealing dimensional shading, clean separations, and a light visual joke. Invent a completely new friendly humanoid workshop robot with a rounded oval screen face, small desk-lamp antenna, soft sage-green and cream casing, and uncomplicated hands. It is an overworked but cheerful helper trying to do every job at once; show a little sweat drop and comically too many magnifying glasses. The robot must be a wholly original character: do not copy, imitate, or evoke a recognizable character, franchise, comic artist's style, vehicle-based robot, superhero, helmet silhouette, insignia, or logo.
+>
+>   Layout: a visually clear left-to-right workshop conveyor, with generous margins and seven distinct small stations. Maintain the SAME six colored position tiles, with the same count from the beginning to the end. First, the input tiles arrive. Second, the robot gently adjusts a large middle-position dial (normalize). Third, the robot peers at the tiles through several different colored magnifying glasses, all looking at the same group of tiles (parallel attention views; do not depict a separate robot per word). Fourth, a circular plus junction combines the attention update with a preserved copy of the input. Fifth, a second matching dial (normalize again). Sixth, six small separate workbenches, with exactly one tile at each bench and no mixing between benches (per-token feed-forward step). Seventh, a second circular plus junction combines that update with a preserved copy of the state after the first junction. Continue to six output tiles. Illustrate exactly two green bypass ribbons: the first starts BEFORE the first dial and rejoins at the FIRST plus; the second starts AFTER the FIRST plus and rejoins at the SECOND plus. The green ribbons bypass both their respective dial and work area. No other arrows, bypasses, or processing steps.
+>
+>   Use the plus symbols only where the two additions occur. Do not write any words, captions, labels, letters, numerals, equations, or speech bubbles anywhere in the image; explanatory labels will be supplied by notebook text. Do not include logos, trademarks, famous characters, watermarks, vehicles, weapons, or brand-resembling robot silhouettes.
+> - **Must show:** One original robot, six input and output tiles, attention views, individual workbenches, and two residual additions.
+> - **Must not show:** Copyrighted characters, logos, invented labels, or claims that the robot is a real model.
+> - **Alt text:** A friendly workshop robot uses several lenses to inspect colored token tiles. Two dials, two plus signs, separate workbenches, and green shortcut lines accompany the block diagram.
+> - **Accuracy note:** The lenses appear above individual tiles and the shortcut lines are schematic. The notebook explains that each head can look across allowed tokens and refers to the adjacent diagram for exact residual wiring.
 
 ## 04-reader-map.png
 

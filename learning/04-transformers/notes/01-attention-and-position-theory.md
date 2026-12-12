@@ -142,7 +142,52 @@ So the fix is to divide every score by the square root of the width:
 
 Dividing by the full width would shrink too much: every key drifts towards the same weight, and attention turns back into the plain average that could not tell who sat on whom. With 12 random keys, the top weight went from 0.471 to 0.930 with no scaling, stayed between 0.277 and 0.293 with square-root scaling, and slid from 0.168 to 0.092 when dividing by the width. Only the square root keeps attention behaving the same at every width. Scaling protects the learning signal; it is not cosmetic.
 
-## 8. Masks change which routes are legal
+## 8. One lookup has one set of mixing instructions
+
+Suppose `sat` in `the cat sat on the mat` takes 90% from `cat` and 10% from `mat`.
+Those proportions apply to **every feature** in the values it brings back, not just
+the clue about who sat. The clue about where must follow the same recipe.
+
+Other asking positions get their own weights, but this lookup has **one shared mixing
+recipe for its whole value vector**. What if the place clue would benefit from the
+opposite recipe: mostly `mat`, a little `cat`? One lookup cannot choose both recipes
+independently. It can still carry several useful clues; they just share source proportions.
+
+The notebook freezes two made-up value features to make the trade-off visible:
+
+| Source | Person clue | Place clue |
+|---|---:|---:|
+| cat | 8 | 2 |
+| mat | 2 | 8 |
+
+Half from each source gives `5.0` for both clues. Change the lookup to take about 90% from
+`cat`: the person clue rises to about `7.4`, but the place clue drops to about `2.6`.
+One knob moved both clues.
+
+Instead of asking one lookup to use two recipes, run the **same attention operation**
+several times in parallel, with separate Q, K, and V views. Each can learn its own mixing
+instructions. One run is an **attention head**. Several together are
+**multi-head attention**, not another attention operation after the original one.
+One head can favor `cat` and return the person clue; another can favor `mat` and return
+the place clue. With the same frozen source messages, the two results are about `7.4` and
+`7.4`. We keep them side by side before a learned output conversion mixes them.
+
+This toy uses hand-picked Q/K/V and inspects retrieval before output mixing. It isolates
+independent source weights, not a proof that more heads always improve a model. A real
+single head has learned values and later processing too. Real heads are not assigned
+"who" or "where" jobs.
+
+Each head sees the full incoming row and learns its own narrower views. We do not split
+the sentence into chunks or assign one head per word. Every head returns a result for every
+asking position. With model width 16 and four heads, each head can return four numbers;
+joining them restores width 16. More heads at fixed width means narrower views.
+
+Part 1 has now built the attention idea: gather clues using different mixing recipes,
+then combine the results. Part 2 puts this same step inside a complete block. It asks
+what each word does with the clues it gathered and how to keep earlier information
+available as we repeat the work.
+
+## 9. Masks change which routes are legal
 
 An encoder may let every query read every valid input key. A decoder applies a causal mask so position `i` can read only itself and earlier positions. Padding masks block empty batch positions.
 
@@ -153,7 +198,7 @@ RoPE and masking solve different problems:
 - RoPE makes position gaps visible in query-key geometry.
 - A mask enforces which token pairs are allowed to communicate.
 
-## 9. Practical failure modes
+## 10. Practical failure modes
 
 - **Calling attention order-aware by itself:** prove the shuffle-equivariance failure first.
 - **Rotating values:** values carry retrieved content; rotate Q and K.
@@ -162,5 +207,6 @@ RoPE and masking solve different problems:
 - **Skipping score scaling:** wide heads can saturate softmax.
 - **Masking after softmax:** illegal routes may retain probability.
 - **Reading one heatmap as reasoning:** attention is one routing stage in a larger computation.
+- **Running attention and then multi-head attention as separate stages:** the original lookup is the operation inside each head.
 
-The durable model is: **Q asks, K advertises, V delivers; position makes order visible; RoPE turns the number pairs inside each Q and K so their comparison exposes relative gaps; scaling and masks keep routing numerically useful and legally constrained.**
+The durable model is: **Q asks, K advertises, V delivers; position makes order visible; RoPE turns Q/K pairs so comparisons expose relative gaps; scaling and masks keep lookups usable; multiple heads let those same lookups use different source weights at once.**

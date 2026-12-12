@@ -1,18 +1,28 @@
 # The Complete Transformer Block: Handwritten Theory Notes
 
-**Same lookup, a bigger job:** Part 1 let `cat` collect information from other positions. Now each position must also work on what it collected, and a stack must keep an easy route for earlier information and learning signals. Attention below is deliberate reuse; the new job is packaging that lookup and private refinement into a reusable block.
+**Picking up from Part 1:** One lookup had one shared mixing recipe. Several lookups
+could keep different recipes at the same time: multi-head attention. We bring that
+same attention step into this chapter. Now the question is what each word does with
+the clues it gathered, and what it should keep from before.
 
 ## 1. Start with the block's job
 
-Attention can retrieve positioned context, but a reusable Transformer block needs more than one routing table.
+Part 1 built attention, added position, then showed why separate lookups can help.
+Multi-head attention is the attention step we reuse here. We do not first run ordinary
+attention and then run multi-head attention on its result.
 
-It must:
+Gathering context is only part of the puzzle. Two questions remain:
 
-1. preserve several useful routing views;
-2. transform the retrieved features inside each token;
-3. keep information and gradients moving through depth.
+1. **What happens after a word gathers those clues?** A small network combines features in
+   each position's updated numbers into a proposed update. It uses the same learned rules at
+   every position, without peeking at neighboring positions.
+2. **How do we keep earlier information available through many steps?** Keep the numbers
+   coming into each step and add the proposed update. This fast lane gives earlier information
+   a direct route forward and training feedback a direct route backward. It does not guarantee
+   that the original meaning stays unchanged.
 
-A pre-normalized block performs two corrections to one residual stream:
+A block packages these jobs together. It also adjusts each row's scale and offset before
+attention and before the small network. The steps are:
 
 ```text
 x
@@ -22,18 +32,12 @@ x
 
 The outer shape stays `(batch, sequence, model width)`. The meaning at each token position changes, not the number of positions or the model width.
 
-## 2. Multi-head attention preserves several routing views
+## 2. Reuse the same attention at every position
 
-Imagine `sat` in `the cat sat on the mat` looking for two clues: `cat` for **who**, and `mat`
-for **where**. One lookup gives `sat` one set of weights. A half-and-half choice mixes the two
-clues; it is not the same as keeping a `cat` lookup and a `mat` lookup side by side.
-
-The notebook makes that difference visible with made-up one-number messages. A half-and-half
-mixture of `2` from `cat` and `8` from `mat` is `5`. A mixture of `4` and `6` is also `5`:
-the single result cannot tell those pairs apart. Keeping the two lookups separate gives
-`[2, 8]` or `[4, 6]` instead. The ideal zero-and-one weights are hand-picked: finite softmax
-scores only approach them. These are pictures of the routing choices, not evidence that an
-untrained model has learned who or where.
+Part 1's [mixing-instructions example](../01-attention-and-position.ipynb#7-one-lookup-one-set-of-mixing-instructions)
+followed only `sat`. The module here repeats the same calculation at every position.
+The new work is implementing a full layer and packaging it inside the block, not inventing
+another kind of attention.
 
 Each separate lookup is an **attention head**. It makes its own question, labels, and deliveries
 (Q, K, and V), so it can produce its own set of weights over the same token positions.
@@ -54,12 +58,10 @@ The implementation packs each kind of conversion into one larger matrix, then sp
 into heads. The input itself is not cut into separate pieces before each head can see it.
 Model width must divide evenly by head count. More heads are not automatically better. With model width 128, four heads give each head width 32; sixteen heads leave width 8. More heads provide more routing tables, but each table works with a narrower feature view.
 
-The notebook's two-pattern diagnostic demonstrates routing capacity, not learned specialization.
-An identity head reconstructs identity with zero error but misses the `cat <-> mat` relation;
-the relation head does the reverse. One compromise table pays error on both jobs. Separate
-heads let incompatible routing patterns coexist. This does not prove a single head cannot solve
-the same task: its values, later transformations, and additional layers also matter. In a trained
-model, head roles may overlap and need not have tidy human labels.
+For six positions and four heads, the module produces four six-by-six weight tables per
+batch item, then joins and mixes the results back into the original shape. The heatmaps
+come from random initialization; their differences are not evidence of learned head roles.
+This block uses the additive-position inputs from setup, not RoPE, to keep the code focused.
 
 ## 3. The FFN is each token's private workspace
 

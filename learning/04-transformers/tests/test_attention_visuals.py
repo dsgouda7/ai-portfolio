@@ -1,5 +1,7 @@
 """Check that extracted visuals use the caller's results, not notebook globals."""
 
+from contextlib import redirect_stdout
+import io
 import json
 import math
 from pathlib import Path
@@ -80,6 +82,44 @@ class NotebookSetupTests(unittest.TestCase):
             result = subprocess.run([sys.executable, "-E", "-c", source], cwd=chapter,
                                     capture_output=True, text=True, timeout=60)
         self.assertEqual(result.returncode, 0, result.stderr)
+
+
+class MultiHeadBridgeTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        path = Path(__file__).resolve().parents[1] / "01-attention-and-position.ipynb"
+        notebook = json.loads(path.read_text(encoding="utf-8"))
+        cls.sources = {
+            cell["id"]: "".join(cell["source"])
+            for cell in notebook["cells"]
+            if cell.get("id") in {"heads-shared-compute", "heads-independent-compute"}
+        }
+
+    def run_examples(self, cat_score):
+        shared_source = self.sources["heads-shared-compute"]
+        assignment = "shared_cat_score = 0.0"
+        self.assertEqual(shared_source.count(assignment), 1)
+        shared_source = shared_source.replace(assignment, f"shared_cat_score = {cat_score}")
+        state = {"torch": torch, "math": math}
+        with redirect_stdout(io.StringIO()):
+            exec(shared_source, state)
+            exec(self.sources["heads-independent-compute"], state)
+        return state
+
+    def test_shared_preference_helps_one_clue_at_the_expense_of_the_other(self):
+        equal = self.run_examples(0.0)
+        favor_cat = self.run_examples(2.2)
+        torch.testing.assert_close(equal["shared_clues"], torch.tensor([5.0, 5.0]))
+        self.assertGreater(favor_cat["shared_clues"][0].item(), 7.0)
+        self.assertLess(favor_cat["shared_clues"][1].item(), 3.0)
+
+    def test_independent_lookups_keep_opposite_preferences_when_shared_choice_changes(self):
+        equal = self.run_examples(0.0)
+        favor_cat = self.run_examples(2.2)
+        self.assertGreater(equal["who_weights"][0].item(), 0.89)
+        self.assertGreater(equal["where_weights"][1].item(), 0.89)
+        self.assertGreater(equal["separate_clues"].min().item(), 7.0)
+        torch.testing.assert_close(equal["separate_clues"], favor_cat["separate_clues"])
 
 
 class AttentionVisualTests(unittest.TestCase):
