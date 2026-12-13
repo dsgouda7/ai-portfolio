@@ -144,16 +144,38 @@ Dividing by the full width would shrink too much: every key drifts towards the s
 
 ## 8. One lookup has one set of mixing instructions
 
-Suppose `sat` in `the cat sat on the mat` takes 90% from `cat` and 10% from `mat`.
-Those proportions apply to **every feature** in the values it brings back, not just
-the clue about who sat. The clue about where must follow the same recipe.
+### Many feature comparisons become one score
 
-Other asking positions get their own weights, but this lookup has **one shared mixing
-recipe for its whole value vector**. What if the place clue would benefit from the
-opposite recipe: mostly `mat`, a little `cat`? One lookup cannot choose both recipes
-independently. It can still carry several useful clues; they just share source proportions.
+Compare `sat`'s eight-number query with `cat`'s eight-number key. Multiply
+matching entries, then add all eight products: `0.72 + 0.20 + 0.72 + 0.02 +
+0.02 + 0.03 + 0.00 + 0.56 = 2.27`. Eight comparisons produced one scalar score.
+Dividing by `sqrt(8)` gives about `0.803`.
 
-The notebook freezes two made-up value features to make the trade-off visible:
+Repeating that dot product for six queries and six keys gives a `6 x 6` grid.
+The feature axis is summed over in the score calculation, not deleted from
+the token states or the value vectors.
+
+### One scalar weight scales a whole value vector
+
+`0.803` is a scaled score, not an 80.3% probability. Softmax compares all six
+scores in the asking token's row. In the notebook's hand-set example,
+`cat` receives a weight of about `0.233`.
+
+That one weight scales every entry of `cat`'s V vector. A source cannot use
+weight `0.80` in one output coordinate and `0.10` in another inside the
+same head. Scale each source's V vector, then add matching entries.
+The result is still a vector; the limitation is its shared source mixture.
+
+Other asking words get their own recipes. Inside one lookup, though, **all features
+share the same source proportions**. Could different parts of the result use different
+recipes instead?
+
+Think of one linked mixing dial: turning up the vocals also changes the bass.
+You cannot set them independently. Separate heads give separate slices their own dials.
+
+### Separate heads give separate slices their own recipes
+
+To see the trade-off, shrink the example to two sources and two made-up V readings:
 
 | Source | Person clue | Place clue |
 |---|---:|---:|
@@ -164,28 +186,45 @@ Half from each source gives `5.0` for both clues. Change the lookup to take abou
 `cat`: the person clue rises to about `7.4`, but the place clue drops to about `2.6`.
 One knob moved both clues.
 
-Instead of asking one lookup to use two recipes, run the **same attention operation**
-several times in parallel, with separate Q, K, and V views. Each can learn its own mixing
-instructions. One run is an **attention head**. Several together are
-**multi-head attention**, not another attention operation after the original one.
-One head can favor `cat` and return the person clue; another can favor `mat` and return
-the place clue. With the same frozen source messages, the two results are about `7.4` and
-`7.4`. We keep them side by side before a learned output conversion mixes them.
+Give different parts of `sat`'s joined row different recipes. Lookup A scales each
+source's whole V vector by A's weight, then adds the weighted vectors entry by entry.
+Lookup B does the same with B's weights. Each lookup is an **attention head**.
 
-This toy uses hand-picked Q/K/V and inspects retrieval before output mixing. It isolates
-independent source weights, not a proof that more heads always improve a model. A real
-single head has learned values and later processing too. Real heads are not assigned
-"who" or "where" jobs.
+With mostly `cat`, A receives roughly `[7.2, 1.8]` from `cat` and `[0.2, 0.8]`
+from `mat`. Adding corresponding entries gives **`[7.4, 2.6]`**, which fills the
+first two slots. B favors `mat`: `[0.8, 0.2]` plus `[1.8, 7.2]` gives
+**`[2.6, 7.4]`**, which fills the next two slots.
 
-Each head sees the full incoming row and learns its own narrower views. We do not split
-the sentence into chunks or assign one head per word. Every head returns a result for every
-asking position. With model width 16 and four heads, each head can return four numbers;
-joining them restores width 16. More heads at fixed width means narrower views.
+The joined row is **`[7.4, 2.6 | 2.6, 7.4]`**. Both complete slices remain;
+we did not choose only their strong entries or average the two heads.
+Different weights across source tokens produced different information in
+different slices of the current token's intermediate representation.
 
-Part 1 has now built the attention idea: gather clues using different mixing recipes,
-then combine the results. Part 2 puts this same step inside a complete block. It asks
-what each word does with the clues it gathered and how to keep earlier information
-available as we repeat the work.
+Inside each slice, a source's one weight scales all entries together.
+Across slices, those weights can differ. Changing only B's recipe changes only
+the last two slots before output mixing; A's first two slots stay unchanged.
+
+Each head starts from the **whole incoming row** and learns smaller Q/K/V views.
+We split the converted rows, not raw input slots reserved for particular meanings.
+Join the result slices side by side, then use a learned output conversion to mix
+the joined row. Together, this is **multi-head attention**.
+The head boundaries identify the joined row **before** that output conversion.
+Afterwards, a final entry can mix information from several heads.
+
+The notebook's clean animation reveals scaled source vectors, slot-by-slot sums,
+and their joined slices in fixed text rows, using recorded numbers.
+Its second animation visits all six asking positions: every head can use all six
+sources and returns four numbers per position. Two such slices restore an 8-number
+row. More heads at fixed total width means smaller views.
+
+The semantic clue example is hand-picked, and the full-sequence projections are
+untrained. Neither establishes learned "who" or "where" roles, or proves that more
+heads always improve a model. A single head has learned values and later processing too.
+Multiple heads provide independent routing within one layer, not merely parallel
+hardware execution and not a universal proof that every task needs more heads.
+
+Part 2 implements the output mix and puts the gathering step inside a complete block.
+Once each word has its clues, how should it use them, and what should it keep from before?
 
 ## 9. Masks change which routes are legal
 
@@ -208,5 +247,6 @@ RoPE and masking solve different problems:
 - **Masking after softmax:** illegal routes may retain probability.
 - **Reading one heatmap as reasoning:** attention is one routing stage in a larger computation.
 - **Running attention and then multi-head attention as separate stages:** the original lookup is the operation inside each head.
+- **Treating head slices as permanent semantic slots:** the learned output conversion can mix across head boundaries.
 
 The durable model is: **Q asks, K advertises, V delivers; position makes order visible; RoPE turns Q/K pairs so comparisons expose relative gaps; scaling and masks keep lookups usable; multiple heads let those same lookups use different source weights at once.**

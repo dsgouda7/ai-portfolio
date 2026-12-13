@@ -31,11 +31,24 @@ Lets each position pull useful information from the others, explains why finding
 and delivering it use different views, then adds word order with position and RoPE.
 It closes the attention story by measuring the limitation of one shared set of mixing
 weights and running the same lookup in parallel: multi-head attention.
+Section 7 follows three steps: eight feature comparisons become one score per token pair;
+one softmax weight scales a whole source value vector; independent head recipes fill
+separate slices of the current word's joined row. Three code-drawn figures, made by
+[make_score_figures.py](scripts/make_score_figures.py) from the notebook's own numbers,
+match the text step by step: eight comparisons, where the 8 goes, and one weight as one knob.
+Minimal SVG animations use large text in fixed rows: only numbers and the current step
+change. A knob animation shows one weight scaling every number in a value vector, then
+one knob per head. The animations have no raster frames, backdrops, cards, or moving boxes.
+The slice labels apply before learned output mixing, not to fixed semantic input slots.
 [Notebook](01-attention-and-position.ipynb) · [Theory notes](notes/01-attention-and-position-theory.md)
 
 Each idea has a `# Compute:` cell holding the mechanism (attention, position, RoPE, scaling)
 in plain loops and small functions, followed by a `# Draw:` cell that only calls the
 [plot and animation helpers](lib/attention_visuals.py). Basic Python is enough to read the Compute cells.
+Section 7's clean animations live in [attention_slices.py](lib/attention_slices.py), and
+Section 6's score-scaling experiments (stretched scores, wider vectors) live in
+[score_scaling.py](lib/score_scaling.py); the notebook contains only short Draw calls.
+Rerun setup to reload edited helpers.
 The setup cell finds these helpers whether the kernel starts at the repository root
 or in this stage folder; there is no need to change the working directory.
 

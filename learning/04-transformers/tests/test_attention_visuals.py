@@ -1,14 +1,17 @@
 """Check that extracted visuals use the caller's results, not notebook globals."""
 
 from contextlib import redirect_stdout
+import importlib.util
 import io
 import json
 import math
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 from unittest.mock import Mock, patch
 
 import matplotlib
@@ -20,6 +23,8 @@ import numpy as np
 import torch
 
 from lib import attention_visuals as visuals
+from lib import attention_slices as slices
+from lib import score_scaling as scaling
 
 
 class NotebookSetupTests(unittest.TestCase):
@@ -69,6 +74,8 @@ class NotebookSetupTests(unittest.TestCase):
             helper.parent.mkdir()
             (helper.parent / "__init__.py").write_text("", encoding="utf-8")
             helper.write_text("def configure_plots():\n    pass\n", encoding="utf-8")
+            (helper.parent / "attention_slices.py").write_text("", encoding="utf-8")
+            (helper.parent / "score_scaling.py").write_text("", encoding="utf-8")
             notebook = str(Path(chapter) / "lesson.ipynb")
             # Same kernel session: run setup, add a helper on disk, run setup again.
             source = (
@@ -92,18 +99,48 @@ class MultiHeadBridgeTests(unittest.TestCase):
         cls.sources = {
             cell["id"]: "".join(cell["source"])
             for cell in notebook["cells"]
-            if cell.get("id") in {"heads-shared-compute", "heads-independent-compute"}
+            if cell.get("id") in {
+                "heads-shared-compute", "heads-independent-compute", "heads-sequence-compute",
+                "heads-weighted-trace", "heads-score-products", "heads-value-contribution",
+            }
         }
 
-    def run_examples(self, cat_score):
+    def test_pairwise_score_is_not_a_probability_and_its_weight_scales_every_value_entry(self):
+        state = {"torch": torch, "math": math,
+                 "TOKENS": ["the", "cat", "sat", "on", "the", "mat"]}
+        with redirect_stdout(io.StringIO()):
+            for name in ["heads-score-products", "heads-value-contribution"]:
+                exec(self.sources[name], state)
+        self.assertEqual(tuple(state["score_demo_products"].shape), (8,))
+        self.assertEqual(tuple(state["sat_scaled_scores"].shape), (6,))
+        self.assertEqual(tuple(state["score_demo_weights"].shape), (6,))
+        self.assertAlmostEqual(state["score_demo_weights"].sum().item(), 1.0)
+        self.assertAlmostEqual(state["score_demo_dot"].item(), 2.27)
+        self.assertAlmostEqual(state["score_demo_pair"].item(), 0.8025661966467313)
+        self.assertAlmostEqual(state["score_demo_cat_weight"].item(), 0.23278924694603131)
+        self.assertEqual(tuple(state["score_demo_contribution"].shape), (8,))
+        torch.testing.assert_close(
+            state["score_demo_contribution"],
+            torch.tensor([2.3278924695, 1.8623139756, 2.0951032225, 1.6295247286,
+                          0.2327892469, 0.4655784939, 0.2327892469, 0.2327892469],
+                         dtype=torch.float64),
+        )
+
+    def run_examples(self, cat_score, head_b_cat_score=0.0):
         shared_source = self.sources["heads-shared-compute"]
         assignment = "shared_cat_score = 0.0"
         self.assertEqual(shared_source.count(assignment), 1)
         shared_source = shared_source.replace(assignment, f"shared_cat_score = {cat_score}")
+        independent_source = self.sources["heads-independent-compute"]
+        assignment = "head_b_cat_score = 0.0"
+        self.assertEqual(independent_source.count(assignment), 1)
+        independent_source = independent_source.replace(
+            assignment, f"head_b_cat_score = {head_b_cat_score}"
+        )
         state = {"torch": torch, "math": math}
         with redirect_stdout(io.StringIO()):
             exec(shared_source, state)
-            exec(self.sources["heads-independent-compute"], state)
+            exec(independent_source, state)
         return state
 
     def test_shared_preference_helps_one_clue_at_the_expense_of_the_other(self):
@@ -116,10 +153,56 @@ class MultiHeadBridgeTests(unittest.TestCase):
     def test_independent_lookups_keep_opposite_preferences_when_shared_choice_changes(self):
         equal = self.run_examples(0.0)
         favor_cat = self.run_examples(2.2)
-        self.assertGreater(equal["who_weights"][0].item(), 0.89)
-        self.assertGreater(equal["where_weights"][1].item(), 0.89)
-        self.assertGreater(equal["separate_clues"].min().item(), 7.0)
-        torch.testing.assert_close(equal["separate_clues"], favor_cat["separate_clues"])
+        self.assertGreater(equal["head_a_weights"][0].item(), 0.89)
+        self.assertGreater(equal["head_b_weights"][1].item(), 0.89)
+        self.assertGreater(equal["toy_joined"][0].item(), 7.0)
+        self.assertGreater(equal["toy_joined"][3].item(), 7.0)
+        self.assertLess(equal["toy_joined"][1].item(), 3.0)
+        self.assertLess(equal["toy_joined"][2].item(), 3.0)
+        torch.testing.assert_close(equal["toy_joined"], favor_cat["toy_joined"])
+
+    def test_changing_Bs_weights_only_changes_Bs_destination_slice(self):
+        original = self.run_examples(0.0)
+        changed = self.run_examples(0.0, head_b_cat_score=2.2)
+        torch.testing.assert_close(changed["toy_joined"][:2], original["slice_a"])
+        torch.testing.assert_close(changed["toy_joined"][2:], torch.tensor([5.0, 5.0]))
+        self.assertFalse(torch.allclose(changed["toy_joined"][2:], original["slice_b"]))
+
+    def test_each_source_vector_is_scaled_then_added_by_slot_inside_its_own_slice(self):
+        state = {"torch": torch}
+        exec(self.sources["heads-weighted-trace"], state)
+        values = torch.tensor([[4.0, 2.0], [1.0, 3.0]])
+        weights = torch.tensor([[0.8, 0.2], [0.3, 0.7]])
+        messages, partials = state["record_slice_messages"](values, weights)
+        torch.testing.assert_close(messages, torch.tensor([
+            [[3.2, 1.6], [0.2, 0.6]],
+            [[1.2, 0.6], [0.7, 2.1]],
+        ]))
+        torch.testing.assert_close(partials[0], torch.zeros(2, 2))
+        torch.testing.assert_close(partials[1], messages[:, 0])
+        torch.testing.assert_close(partials[-1], torch.tensor([[3.4, 2.2], [1.9, 2.7]]))
+
+    def test_every_query_uses_each_heads_own_projected_rows(self):
+        state = self.run_examples(0.0)
+        torch.manual_seed(19)
+        state.update(Q=torch.randn(6, 8), K=torch.randn(6, 8), V=torch.randn(6, 8))
+        state.update(TOKENS=["the", "cat", "sat", "on", "the", "mat"], x=torch.zeros(6, 8))
+        with redirect_stdout(io.StringIO()):
+            exec(self.sources["heads-sequence-compute"], state)
+        for head in range(2):
+            columns = slice(head * 4, (head + 1) * 4)
+            queries, keys, values = [state[name][:, columns] for name in ["Q", "K", "V"]]
+            expected_routes = torch.softmax(queries @ keys.T / math.sqrt(4), dim=1)
+            torch.testing.assert_close(state["head_weights"][head], expected_routes)
+            torch.testing.assert_close(state["head_results"][head], expected_routes @ values)
+        torch.testing.assert_close(
+            state["joined_results"],
+            torch.cat([state["head_results"][0], state["head_results"][1]], dim=1),
+        )
+        self.assertEqual(tuple(state["head_weights"].shape), (2, 6, 6))
+        self.assertEqual(tuple(state["head_results"].shape), (2, 6, 4))
+        self.assertEqual(tuple(state["joined_results"].shape), (6, 8))
+        torch.testing.assert_close(state["head_weights"].sum(dim=2), torch.ones(2, 6))
 
 
 class AttentionVisualTests(unittest.TestCase):
@@ -217,6 +300,229 @@ class AttentionVisualTests(unittest.TestCase):
         with patch.object(visuals, "FuncAnimation", side_effect=capture_animation), \
                 patch.object(visuals, "display"):
             visuals.animate_turned_key("cat", original_vector, turned_by_position, [1.0, 0.35])
+
+    def test_mixing_animation_keeps_fixed_rows_and_exact_source_and_joined_values(self):
+        weights = torch.tensor([
+            [[0.8, 0.2], [0.8, 0.2]],
+            [[0.8, 0.2], [0.3, 0.7]],
+        ])
+        values = torch.tensor([[4.0, 2.0], [1.0, 3.0]])
+        messages = weights[:, :, :, None] * values[None, None]
+        partials = torch.stack([
+            torch.zeros(2, 2, 2), messages[:, :, 0], messages.sum(dim=2),
+        ], dim=1)
+        titles = ["shared recipe", "independent recipes"]
+        with patch.object(slices, "display") as output:
+            slices.show_mixing_slices(titles, weights, values, messages, partials)
+        bundle = output.call_args.args[0]
+        match = re.search(r'<script type="application/json" data-frames>(.*?)</script>',
+                          bundle["text/html"], re.S)
+        frames = json.loads(match.group(1))
+        self.assertEqual(len(frames), 12)
+        positions = None
+        for frame, source in enumerate(frames):
+            case, stage = divmod(frame, 6)
+            svg = ET.fromstring(source)
+            roles = {node.get("data-role"): node for node in svg.iter() if node.get("data-role")}
+            current_positions = {name: (node.get("x"), node.get("y")) for name, node in roles.items()}
+            if positions is None:
+                positions = current_positions
+            self.assertEqual(current_positions, positions)
+            for head, name in enumerate("AB"):
+                for source_index, token in enumerate(["cat", "mat"]):
+                    text = roles[f"message-{name}-{token}"].text
+                    self.assertIn(f"{weights[case, head, source_index]:.4f} x V", text)
+                    if stage > source_index:
+                        expected = messages[case, head, source_index]
+                        self.assertIn(f"[{expected[0]:.2f}, {expected[1]:.2f}]", text)
+                    else:
+                        self.assertIn("not added", text)
+                if stage:
+                    text = roles[f"sum-{name}"].text.strip("[]")
+                    np.testing.assert_allclose(
+                        [float(value) for value in text.split(",")],
+                        partials[case, min(stage, 2), head], atol=0.005,
+                    )
+                joined = roles[f"joined-{name}"].text
+                if stage >= 3 + head:
+                    np.testing.assert_allclose(
+                        [float(value) for value in joined.split(",")],
+                        partials[case, -1, head], atol=0.005,
+                    )
+                else:
+                    self.assertIn("_", joined)
+        self.assertEqual(bundle["image/svg+xml"], frames[-1])
+
+    def test_head_animation_visits_each_word_with_its_recorded_weights_and_slices(self):
+        tokens = ["the", "cat", "sat", "on", "the", "mat"]
+        weights = torch.softmax(torch.arange(72.0).reshape(2, 6, 6).sin(), dim=2)
+        results = torch.arange(48.0).reshape(2, 6, 4) / 5
+        with patch.object(slices, "display") as output:
+            slices.show_head_slices(tokens, weights, results)
+        bundle = output.call_args.args[0]
+        match = re.search(r'<script type="application/json" data-frames>(.*?)</script>',
+                          bundle["text/html"], re.S)
+        frames = json.loads(match.group(1))
+        self.assertEqual(len(frames), len(tokens))
+        for query, source in enumerate(frames):
+            svg = ET.fromstring(source)
+            self.assertEqual(svg.get("aria-label"), f"Query: {tokens[query]} (position {query})")
+            roles = {node.get("data-role"): node for node in svg.iter() if node.get("data-role")}
+            for head, name in enumerate("AB"):
+                for token_index in range(len(tokens)):
+                    self.assertAlmostEqual(
+                        float(roles[f"weight-{name}-{token_index}"].text),
+                        weights[head, query, token_index].item(), delta=0.0005,
+                    )
+                np.testing.assert_allclose(
+                    [float(value) for value in roles[f"joined-{name}"].text.split(",")],
+                    results[head, query], atol=0.005,
+                )
+
+
+    def test_knob_animation_scales_every_bar_together_or_per_slice(self):
+        value = torch.tensor([10.0, 8.0, 9.0, 7.0, 1.0, 2.0, 1.0, 1.0])
+
+        def frames_for(knob_sets):
+            with patch.object(slices, "display") as output:
+                slices.show_knobs(value, knob_sets, "cat's value vector")
+            bundle = output.call_args.args[0]
+            match = re.search(r'<script type="application/json" data-frames>(.*?)</script>',
+                              bundle["text/html"], re.S)
+            frames = json.loads(match.group(1))
+            self.assertEqual(bundle["image/svg+xml"], frames[-1])
+            return frames
+
+        def roles(frame):
+            return {node.get("data-role"): node for node in ET.fromstring(frame).iter()
+                    if node.get("data-role")}
+
+        one_knob = [(0.1,), (0.2328,), (0.5,), (0.9,)]
+        for knobs, frame in zip(one_knob, frames_for(one_knob)):
+            nodes = roles(frame)
+            for index in range(8):
+                self.assertAlmostEqual(float(nodes[f"bar-{index}"].get("data-height"))
+                                       / float(nodes[f"bar-{index}"].get("data-full")),
+                                       knobs[0], places=2)
+                self.assertEqual(nodes[f"bar-text-{index}"].text,
+                                 f"{value[index].item() * knobs[0]:.2f}")
+            self.assertEqual(nodes["knob-text-0"].text, f"{knobs[0]:.3f}")
+
+        two_knobs = [(0.9, 0.1), (0.1, 0.9)]
+        for knobs, frame in zip(two_knobs, frames_for(two_knobs)):
+            nodes = roles(frame)
+            for index in range(8):
+                ratio = (float(nodes[f"bar-{index}"].get("data-height"))
+                         / float(nodes[f"bar-{index}"].get("data-full")))
+                self.assertAlmostEqual(ratio, knobs[index // 4], places=2)
+            self.assertEqual(nodes["knob-text-0"].text, f"{knobs[0]:.3f}")
+            self.assertEqual(nodes["knob-text-1"].text, f"{knobs[1]:.3f}")
+        with self.assertRaises(ValueError):
+            slices.show_knobs(value, [(0.1, 0.2, 0.3)], "uneven")
+
+
+class ScoreFigureTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        lesson = Path(__file__).resolve().parents[1]
+        spec = importlib.util.spec_from_file_location(
+            "make_score_figures", lesson / "scripts" / "make_score_figures.py")
+        cls.figures = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.figures)
+        notebook = json.loads((lesson / "01-attention-and-position.ipynb").read_text(encoding="utf-8"))
+        cls.sources = {cell["id"]: "".join(cell["source"]) for cell in notebook["cells"]
+                       if cell.get("id") in {"heads-score-products", "heads-value-contribution"}}
+        cls.markdown = "\n".join("".join(cell["source"]) for cell in notebook["cells"]
+                                 if cell["cell_type"] == "markdown")
+
+    def test_figures_draw_without_overlaps_and_notebook_links_them(self):
+        with tempfile.TemporaryDirectory() as folder:
+            written = self.figures.main(Path(folder))
+            self.assertEqual(len(written), 3)
+            for path in written:
+                self.assertGreater(path.stat().st_size, 10_000)
+                self.assertIn(f"images/{path.name})", self.markdown)
+
+    def test_figure_numbers_equal_the_numbers_the_notebook_computes(self):
+        state = {"torch": torch, "math": math, "TOKENS": self.figures.TOKENS}
+        with redirect_stdout(io.StringIO()):
+            for name in ["heads-score-products", "heads-value-contribution"]:
+                exec(self.sources[name], state)
+        torch.testing.assert_close(state["score_demo_query"].double(),
+                                   torch.tensor(self.figures.QUESTION, dtype=torch.float64))
+        torch.testing.assert_close(state["score_demo_key"].double(),
+                                   torch.tensor(self.figures.KEY, dtype=torch.float64))
+        torch.testing.assert_close(state["sat_raw_scores"],
+                                   torch.tensor(self.figures.SAT_RAW_SCORES, dtype=torch.float64))
+        torch.testing.assert_close(state["score_demo_value"],
+                                   torch.tensor(self.figures.VALUE, dtype=torch.float64))
+
+
+class ScoreScalingTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        notebook = json.loads((Path(__file__).resolve().parents[1]
+                               / "01-attention-and-position.ipynb").read_text(encoding="utf-8"))
+        cls.cells = {cell.get("id"): "".join(cell["source"]) for cell in notebook["cells"]}
+        cls.markdown = "\n".join(text for cell, text in
+                                 ((c, "".join(c["source"])) for c in notebook["cells"])
+                                 if cell["cell_type"] == "markdown")
+
+    @staticmethod
+    def frames_from(display_mock):
+        bundle = display_mock.call_args.args[0]
+        match = re.search(r'<script type="application/json" data-frames>(.*?)</script>',
+                          bundle["text/html"], re.S)
+        frames = json.loads(match.group(1))
+        assert bundle["image/svg+xml"] == frames[-1]
+        return frames
+
+    @staticmethod
+    def roles(frame):
+        return {node.get("data-role"): node for node in ET.fromstring(frame).iter()
+                if node.get("data-role")}
+
+    def test_stretched_cat_scores_match_the_numbers_quoted_in_the_lesson(self):
+        state = {"torch": torch, "math": math, "np": np}
+        with redirect_stdout(io.StringIO()):
+            for name in ["9d9bfffd", "3ac80c5d", "5ec7ec88"]:
+                exec(self.cells[name], state)
+        tokens = state["TOKENS"]
+        with patch.object(scaling, "display") as output:
+            scaling.show_stretched_scores(tokens, state["cat_scores"], [1, 2, 4, 8])
+        frames = self.frames_from(output)
+        self.assertEqual(len(frames), 4)
+        first, last = self.roles(frames[0]), self.roles(frames[-1])
+        cat, mat = tokens.index("cat"), tokens.index("mat")
+        self.assertEqual(first[f"weight-{cat}"].text, "0.354")
+        self.assertEqual(first[f"weight-{mat}"].text, "0.230")
+        self.assertEqual(first["room"].text, "room to move: 0.777")
+        self.assertEqual(last[f"weight-{cat}"].text, "0.968")
+        self.assertEqual(last[f"weight-{mat}"].text, "0.031")
+        self.assertEqual(last["room"].text, "room to move: 0.061")
+        for needle in ["0.354", "0.230", "0.968", "0.031", "0.777", "0.061"]:
+            self.assertIn(needle, self.markdown)
+
+    def test_width_animation_shows_why_only_the_square_root_keeps_attention_steady(self):
+        with patch.object(scaling, "display") as output:
+            result = scaling.show_width_effects([4, 16, 64, 256], seed=11)
+        frames = self.frames_from(output)
+        self.assertEqual(len(frames), 4)
+        self.assertEqual([round(size, 1) for size in result["typical"]], [1.9, 4.1, 7.9, 15.5])
+        top = result["top"]
+        self.assertEqual([round(top["no scaling"][i], 3) for i in (0, 3)], [0.471, 0.930])
+        steady = top["divide by sqrt(width)"]
+        self.assertTrue(0.277 <= min(steady) and max(steady) <= 0.293 + 5e-4)
+        self.assertEqual([round(top["divide by width"][i], 3) for i in (0, 3)], [0.168, 0.092])
+        for index, frame in enumerate(frames):
+            nodes = self.roles(frame)
+            for row, option in enumerate(scaling.OPTIONS):
+                self.assertEqual(nodes[f"bar-{row}"].get("data-top"), f"{top[option][index]:.4f}")
+                self.assertEqual(nodes[f"top-{row}"].text, f"top weight {top[option][index]:.3f}")
+
+    def test_stretch_animation_needs_a_stretch(self):
+        with self.assertRaises(ValueError):
+            scaling.show_stretched_scores(["cat"], torch.tensor([1.0]), [])
 
 
 if __name__ == "__main__":
