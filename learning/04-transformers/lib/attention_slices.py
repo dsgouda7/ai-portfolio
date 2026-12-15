@@ -7,6 +7,7 @@ import uuid
 
 from IPython.display import display
 import numpy as np
+import torch
 from torch import Tensor
 
 
@@ -164,6 +165,45 @@ def show_mixing_slices(
     if not frames:
         raise ValueError("The slice animation needs at least one recorded example.")
     display({"text/html": _animation_html(frames), "image/svg+xml": frames[-1]}, raw=True)
+
+def record_slice_messages(values: Tensor, weights: Tensor) -> tuple[Tensor, Tensor]:
+    """Scale each source vector by each head's weight, then add them up one source at a time."""
+    messages = []
+    for head in range(len(weights)):
+        weighted_vectors = []
+        for source in range(len(values)):
+            weighted_vectors.append(weights[head, source] * values[source])
+        messages.append(torch.stack(weighted_vectors))
+    messages = torch.stack(messages)
+
+    partial_slices = [torch.zeros_like(messages[:, 0])]
+    for source in range(len(values)):
+        partial_slices.append(partial_slices[-1] + messages[:, source])
+    return messages, torch.stack(partial_slices)
+
+
+def show_slice_recipes(head_a_weights: Tensor, head_b_weights: Tensor, values: Tensor) -> None:
+    """Compare one recipe shared by both slices with a separate recipe for each slice."""
+    titles = ["One recipe across both slices", "Different recipes in different slices"]
+    weights = torch.stack([
+        head_a_weights.repeat(2, 1),
+        torch.stack([head_a_weights, head_b_weights]),
+    ])
+    messages, partial_slices = [], []
+    for recipe in weights:
+        recorded_messages, recorded_partials = record_slice_messages(values, recipe)
+        messages.append(recorded_messages)
+        partial_slices.append(recorded_partials)
+    messages, partial_slices = torch.stack(messages), torch.stack(partial_slices)
+
+    # One shared recipe over a four-entry value row must equal the two identical slices.
+    four_entry_values = torch.cat([values, values], dim=1)
+    torch.testing.assert_close(partial_slices[0, -1].reshape(-1),
+                               head_a_weights @ four_entry_values)
+    for title, steps in zip(titles, partial_slices):
+        print(title, "-> joined row:", steps[-1].reshape(-1))
+    show_mixing_slices(titles, weights, values, messages, partial_slices)
+
 
 
 def _head_svg(

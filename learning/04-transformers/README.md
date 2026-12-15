@@ -45,7 +45,9 @@ The slice labels apply before learned output mixing, not to fixed semantic input
 Each idea has a `# Compute:` cell holding the mechanism (attention, position, RoPE, scaling)
 in plain loops and small functions, followed by a `# Draw:` cell that only calls the
 [plot and animation helpers](lib/attention_visuals.py). Basic Python is enough to read the Compute cells.
-Section 7's clean animations live in [attention_slices.py](lib/attention_slices.py), and
+Section 7's clean animations and slice-mixing helpers live in
+[attention_slices.py](lib/attention_slices.py), its hand-set toy numbers in
+[score_walkthrough.py](lib/score_walkthrough.py), and
 Section 6's score-scaling experiments (stretched scores, wider vectors) live in
 [score_scaling.py](lib/score_scaling.py); the notebook contains only short Draw calls.
 Rerun setup to reload edited helpers.
@@ -56,7 +58,9 @@ or in this stage folder; there is no need to change the working directory.
 
 Reuses Part 1's multi-head attention, implements its full split-and-combine step, then
 adds private per-word processing and protected learning paths in one reusable block.
-Finally, it turns the output into word scores and a loss.
+It turns the output into word scores and a loss, names the three ways to wire a stack of blocks
+(encoder-only, decoder-only, encoder-decoder), and builds a small encoder-decoder end to end on a downloaded public-domain book
+(the download helper is [corpus.py](lib/corpus.py)).
 [Notebook](02-complete-transformer-block.ipynb) · [Theory notes](notes/02-complete-transformer-block-theory.md)
 
 ### Part 3A — Why a decoder-only model works

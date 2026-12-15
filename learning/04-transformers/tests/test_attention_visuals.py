@@ -24,7 +24,9 @@ import torch
 
 from lib import attention_visuals as visuals
 from lib import attention_slices as slices
+from lib import corpus
 from lib import score_scaling as scaling
+from lib import score_walkthrough as walkthrough
 
 
 class NotebookSetupTests(unittest.TestCase):
@@ -76,6 +78,7 @@ class NotebookSetupTests(unittest.TestCase):
             helper.write_text("def configure_plots():\n    pass\n", encoding="utf-8")
             (helper.parent / "attention_slices.py").write_text("", encoding="utf-8")
             (helper.parent / "score_scaling.py").write_text("", encoding="utf-8")
+            (helper.parent / "score_walkthrough.py").write_text("", encoding="utf-8")
             notebook = str(Path(chapter) / "lesson.ipynb")
             # Same kernel session: run setup, add a helper on disk, run setup again.
             source = (
@@ -101,26 +104,27 @@ class MultiHeadBridgeTests(unittest.TestCase):
             for cell in notebook["cells"]
             if cell.get("id") in {
                 "heads-shared-compute", "heads-independent-compute", "heads-sequence-compute",
-                "heads-weighted-trace", "heads-score-products", "heads-value-contribution",
+                "heads-score-products", "heads-value-contribution",
             }
         }
 
     def test_pairwise_score_is_not_a_probability_and_its_weight_scales_every_value_entry(self):
-        state = {"torch": torch, "math": math,
+        state = {"torch": torch, "math": math, "walkthrough": walkthrough,
                  "TOKENS": ["the", "cat", "sat", "on", "the", "mat"]}
         with redirect_stdout(io.StringIO()):
             for name in ["heads-score-products", "heads-value-contribution"]:
                 exec(self.sources[name], state)
-        self.assertEqual(tuple(state["score_demo_products"].shape), (8,))
-        self.assertEqual(tuple(state["sat_scaled_scores"].shape), (6,))
-        self.assertEqual(tuple(state["score_demo_weights"].shape), (6,))
-        self.assertAlmostEqual(state["score_demo_weights"].sum().item(), 1.0)
-        self.assertAlmostEqual(state["score_demo_dot"].item(), 2.27)
-        self.assertAlmostEqual(state["score_demo_pair"].item(), 0.8025661966467313)
-        self.assertAlmostEqual(state["score_demo_cat_weight"].item(), 0.23278924694603131)
-        self.assertEqual(tuple(state["score_demo_contribution"].shape), (8,))
+        self.assertEqual(tuple(state["products"].shape), (8,))
+        self.assertEqual(tuple(state["sat_scores"].shape), (6,))
+        self.assertEqual(tuple(state["sat_weights"].shape), (6,))
+        self.assertAlmostEqual(state["sat_weights"].sum().item(), 1.0)
+        self.assertAlmostEqual(state["raw_score"].item(), 2.27)
+        self.assertAlmostEqual(state["scaled_score"].item(), 0.8025661966467313)
+        self.assertAlmostEqual(state["cat_weight"].item(), 0.23278924694603131)
+        torch.testing.assert_close(state["sat_scores"][1], state["scaled_score"])
+        self.assertEqual(tuple(state["cat_share"].shape), (8,))
         torch.testing.assert_close(
-            state["score_demo_contribution"],
+            state["cat_share"],
             torch.tensor([2.3278924695, 1.8623139756, 2.0951032225, 1.6295247286,
                           0.2327892469, 0.4655784939, 0.2327892469, 0.2327892469],
                          dtype=torch.float64),
@@ -169,11 +173,9 @@ class MultiHeadBridgeTests(unittest.TestCase):
         self.assertFalse(torch.allclose(changed["toy_joined"][2:], original["slice_b"]))
 
     def test_each_source_vector_is_scaled_then_added_by_slot_inside_its_own_slice(self):
-        state = {"torch": torch}
-        exec(self.sources["heads-weighted-trace"], state)
         values = torch.tensor([[4.0, 2.0], [1.0, 3.0]])
         weights = torch.tensor([[0.8, 0.2], [0.3, 0.7]])
-        messages, partials = state["record_slice_messages"](values, weights)
+        messages, partials = slices.record_slice_messages(values, weights)
         torch.testing.assert_close(messages, torch.tensor([
             [[3.2, 1.6], [0.2, 0.6]],
             [[1.2, 0.6], [0.7, 2.1]],
@@ -203,6 +205,19 @@ class MultiHeadBridgeTests(unittest.TestCase):
         self.assertEqual(tuple(state["head_results"].shape), (2, 6, 4))
         self.assertEqual(tuple(state["joined_results"].shape), (6, 8))
         torch.testing.assert_close(state["head_weights"].sum(dim=2), torch.ones(2, 6))
+
+
+    def test_slice_recipe_helper_prints_and_draws_both_joined_rows(self):
+        state = self.run_examples(0.0)
+        output = io.StringIO()
+        with redirect_stdout(output), patch.object(slices, "display") as shown:
+            slices.show_slice_recipes(
+                state["head_a_weights"], state["head_b_weights"], state["clue_values"])
+        self.assertEqual(output.getvalue().count("joined row:"), 2)
+        self.assertEqual(len(re.findall(r"slice-animation", shown.call_args.args[0]["text/html"])), 1)
+        _, partials = slices.record_slice_messages(
+            state["clue_values"], torch.stack([state["head_a_weights"], state["head_b_weights"]]))
+        torch.testing.assert_close(partials[-1].reshape(-1), state["toy_joined"])
 
 
 class AttentionVisualTests(unittest.TestCase):
@@ -443,18 +458,39 @@ class ScoreFigureTests(unittest.TestCase):
                 self.assertGreater(path.stat().st_size, 10_000)
                 self.assertIn(f"images/{path.name})", self.markdown)
 
+    def test_shape_figure_names_the_shapes_the_attention_operations_produce(self):
+        lesson = Path(__file__).resolve().parents[1]
+        rows = torch.zeros(1, 6, 16)
+        cut = rows.view(1, 6, 4, 4).transpose(1, 2)
+        scores = cut @ cut.transpose(-2, -1)
+        blended = torch.softmax(scores, dim=-1) @ cut
+        glued = blended.transpose(1, 2).contiguous().view(1, 6, 16)
+        shapes = [tuple(tensor.shape) for tensor in (rows, cut, scores, blended, glued)]
+        self.assertEqual(shapes, [(1, 6, 16), (1, 4, 6, 4), (1, 4, 6, 6), (1, 4, 6, 4), (1, 6, 16)])
+        prompts = json.loads((lesson / "images" / "02-attention-shapes-prompts.json")
+                             .read_text(encoding="utf-8"))
+        prompt = prompts[0]["prompt"]
+        for shape in shapes:
+            self.assertIn(str(shape), prompt)
+        block = json.loads((lesson / "02-complete-transformer-block.ipynb")
+                           .read_text(encoding="utf-8"))
+        text = "\n".join("".join(cell["source"]) for cell in block["cells"])
+        self.assertIn(f"images/{prompts[0]['filename']})", text)
+        self.assertTrue((lesson / "images" / prompts[0]["filename"]).exists())
+
     def test_figure_numbers_equal_the_numbers_the_notebook_computes(self):
-        state = {"torch": torch, "math": math, "TOKENS": self.figures.TOKENS}
+        state = {"torch": torch, "math": math, "walkthrough": walkthrough,
+                 "TOKENS": self.figures.TOKENS}
         with redirect_stdout(io.StringIO()):
             for name in ["heads-score-products", "heads-value-contribution"]:
                 exec(self.sources[name], state)
-        torch.testing.assert_close(state["score_demo_query"].double(),
+        torch.testing.assert_close(state["sat_question"].double(),
                                    torch.tensor(self.figures.QUESTION, dtype=torch.float64))
-        torch.testing.assert_close(state["score_demo_key"].double(),
+        torch.testing.assert_close(state["cat_key"].double(),
                                    torch.tensor(self.figures.KEY, dtype=torch.float64))
-        torch.testing.assert_close(state["sat_raw_scores"],
+        torch.testing.assert_close(walkthrough.SAT_RAW_SCORES,
                                    torch.tensor(self.figures.SAT_RAW_SCORES, dtype=torch.float64))
-        torch.testing.assert_close(state["score_demo_value"],
+        torch.testing.assert_close(walkthrough.CAT_VALUE,
                                    torch.tensor(self.figures.VALUE, dtype=torch.float64))
 
 
@@ -523,6 +559,171 @@ class ScoreScalingTests(unittest.TestCase):
     def test_stretch_animation_needs_a_stretch(self):
         with self.assertRaises(ValueError):
             scaling.show_stretched_scores(["cat"], torch.tensor([1.0]), [])
+
+
+class ShortTransformerTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        path = Path(__file__).resolve().parents[1] / "02-complete-transformer-block.ipynb"
+        notebook = json.loads(path.read_text(encoding="utf-8"))
+        cells = {cell.get("id"): "".join(cell["source"]) for cell in notebook["cells"]}
+        cls.state = {"torch": torch, "nn": torch.nn, "F": torch.nn.functional, "math": math, "SEED": 23,
+                     }
+        corpus = tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False, encoding="utf-8")
+        corpus.write("The cat sat on the mat and looked at the dog. " * 120)  # a stand-in for the downloaded book
+        corpus.close()
+        cls.addClassCleanup(Path(corpus.name).unlink)
+        cls.state["CORPUS_FILE"] = Path(corpus.name)
+        with redirect_stdout(io.StringIO()):
+            try:  # the pretrained tokenizer is downloaded once, so offline machines without a cache skip
+                exec(cells["data-build"], cls.state)
+                cls.data_error = None
+            except Exception as error:
+                cls.data_error = error
+                exec("from torch.utils.data import Dataset, DataLoader", cls.state)
+                cls.state.update(PAD_ID=0, BOS_ID=0, LABEL_PAD_ID=-100, vocab_size=32100,
+                                 train_pairs=[([1, 2], [0, 3, 4])] * 40)
+            for name in ["data-dataset", "data-collate", "short-block", "short-model"]:
+                exec(cells[name], cls.state)
+
+    def need_data(self):
+        if self.data_error is not None:
+            self.skipTest(f"needs the T5 tokenizer (download or cache): {self.data_error!r}")
+
+    def test_gutenberg_licence_text_is_cut_off_and_whitespace_squeezed(self):
+        raw = "licence\n*** START OF THE PROJECT GUTENBERG EBOOK X ***\nAlice  was\n[Illustration]\nbeginning.\n*** END OF THIS PROJECT GUTENBERG EBOOK X ***\nmore licence"
+        self.assertEqual(corpus.strip_gutenberg(raw), "Alice was beginning.")
+        self.assertEqual(corpus.strip_gutenberg("no  markers\nhere"), "no markers here")  # missing markers: keep everything
+
+    def test_corpus_is_downloaded_only_when_the_file_is_missing(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "sub" / "corpus.txt"
+
+            def fake_download(url, target):
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text("hello", encoding="utf-8")
+
+            with patch.object(corpus, "download_text", side_effect=fake_download) as download:
+                self.assertEqual(corpus.ensure_corpus("https://example.invalid/book.txt", path), path)
+                corpus.ensure_corpus("https://example.invalid/book.txt", path)
+            download.assert_called_once()
+        self.assertEqual(corpus.CORPUS_FILE.parent.name, "data")  # the git-ignored data/ folder
+
+    def test_sliding_window_makes_overlapping_source_target_pairs(self):
+        self.need_data()
+        state = self.state
+        ids = list(range(100, 200))
+        pairs = state["make_pairs"](ids, 32, 32, 16)
+        source, target = pairs[0]
+        self.assertEqual(source, ids[0:32])
+        self.assertEqual(target, [state["BOS_ID"]] + ids[32:64])
+        self.assertEqual(pairs[1][0], ids[16:48])                      # the window moved 16 tokens
+        self.assertEqual(len(pairs), (100 - 64) // 16 + 1)              # the last window still fits
+        self.assertEqual(pairs[-1][1][-1], ids[2 * 16 + 63])
+        self.assertEqual(state["make_pairs"](ids[:63], 32, 32, 16), [])         # too short for even one window
+        self.assertEqual(state["vocab_size"], 32100)
+
+    def test_book_is_split_before_windowing_so_no_window_crosses_the_split(self):
+        self.need_data()
+        state = self.state
+        split = len(state["train_ids"])
+        self.assertEqual(state["train_ids"] + state["val_ids"], state["corpus_ids"])
+        self.assertLessEqual(len(state["train_ids"]), 0.9 * len(state["corpus_ids"]) + 1)
+        every_train_token = {t for source, target in state["train_pairs"] for t in source + target[1:]}
+        self.assertTrue(every_train_token <= set(state["train_ids"]))
+        self.assertGreater(split, 0)
+
+    def test_dataset_shifts_the_target_one_place(self):
+        data = self.state["EncoderDecoderDataset"]([([5, 6], [0, 7, 8, 1])])
+        item = data[0]
+        self.assertEqual(item["src_ids"].tolist(), [5, 6])
+        self.assertEqual(item["tgt_input"].tolist(), [0, 7, 8])
+        self.assertEqual(item["tgt_label"].tolist(), [7, 8, 1])
+
+    def test_collate_pads_to_the_widest_pair_and_builds_both_masks(self):
+        state = self.state
+        loader = state["build_dataloader"]([([5, 6], [0, 7, 8, 1]), ([9, 10, 11, 12], [0, 13, 1])],
+                                           batch_size=2, shuffle=False)
+        batch = next(iter(loader))
+        pad, ignore = state["PAD_ID"], state["LABEL_PAD_ID"]
+        self.assertEqual(batch["src_ids"].tolist(), [[5, 6, pad, pad], [9, 10, 11, 12]])
+        self.assertEqual(batch["tgt_input"].tolist(), [[0, 7, 8], [0, 13, pad]])
+        self.assertEqual(batch["tgt_label"].tolist(), [[7, 8, 1], [13, 1, ignore]])
+        self.assertEqual(tuple(batch["src_mask"].shape), (2, 1, 1, 4))
+        self.assertEqual(batch["src_mask"][0, 0, 0].tolist(), [True, True, False, False])
+        self.assertEqual(tuple(batch["tgt_mask"].shape), (2, 1, 3, 3))
+        self.assertEqual(batch["tgt_mask"][0, 0].tolist(), [[True, False, False], [True, True, False], [True, True, True]])
+        self.assertEqual(batch["tgt_mask"][1, 0, 2].tolist(), [True, True, False])  # causal, and the pad key is hidden
+
+    def test_window_batches_are_rectangles_that_need_no_padding(self):
+        self.need_data()
+        batch = self.state["batch"]
+        self.assertEqual(batch["src_ids"].shape[0], 32)
+        self.assertEqual(tuple(batch["tgt_mask"].shape), (32, 1, 32, 32))  # every window is the same length
+        self.assertFalse((batch["tgt_label"] == self.state["LABEL_PAD_ID"]).any())  # equal lengths: nothing to pad
+        self.assertTrue(batch["src_mask"].all())
+
+    def test_padding_does_not_change_what_the_model_says_about_real_tokens(self):
+        torch.manual_seed(6)
+        model = self.state["EncoderDecoderTransformerLM"](12)
+        data = self.state["EncoderDecoderDataset"]([([3, 4, 5], [0, 6, 7, 1]), ([3, 4, 5, 8, 9], [0, 6, 7, 2, 1])])
+        collate = self.state["collate_fn"]
+        together, alone = collate([data[0], data[1]]), collate([data[0]])
+        run = lambda b: model(b["src_ids"], b["tgt_input"], b["src_mask"], b["tgt_mask"])
+        torch.testing.assert_close(run(together)[0, :3], run(alone)[0], atol=1e-5, rtol=1e-4)
+
+    def test_rope_keeps_lengths_and_makes_scores_depend_on_the_gap(self):
+        rotate = self.state["RoPEAttention"](32, 4).rope
+        torch.manual_seed(5)
+        x = torch.randn(2, 6, 3, 8)
+        torch.testing.assert_close(rotate(x).norm(dim=-1), x.norm(dim=-1))
+        query = torch.randn(1, 1, 1, 8).expand(1, 12, 1, 8)
+        key = torch.randn(1, 1, 1, 8).expand(1, 12, 1, 8)
+        turned_q, turned_k = rotate(query), rotate(key)
+        score = lambda i, j: (turned_q[0, i, 0] @ turned_k[0, j, 0]).item()
+        self.assertAlmostEqual(score(2, 7), score(5, 10), places=4)
+        self.assertGreater(abs(score(2, 7) - score(2, 8)), 1e-4)
+
+    def test_self_attention_is_causal_and_cross_attention_reads_a_longer_source(self):
+        torch.manual_seed(1)
+        attention = self.state["RoPEAttention"](32, 4)
+        x = torch.randn(2, 7, 32)
+        changed = x.clone()
+        changed[:, 4:] += 1.0
+        torch.testing.assert_close(attention(x, is_causal=True)[:, :4], attention(changed, is_causal=True)[:, :4],
+                                   atol=1e-6, rtol=1e-5)
+        self.assertFalse(torch.allclose(attention(x)[:, :4], attention(changed)[:, :4]))  # no mask: they do see ahead
+        output = attention(torch.randn(2, 7, 32), kv_input=torch.randn(2, 9, 32))
+        self.assertEqual(tuple(output.shape), (2, 7, 32))  # the query's length, not the source's
+
+    def test_decoder_can_read_a_source_of_a_different_length(self):
+        torch.manual_seed(1)
+        model = self.state["EncoderDecoderTransformerLM"](12)
+        scores = model(torch.randint(0, 12, (2, 11)), torch.randint(0, 12, (2, 7)))
+        self.assertEqual(tuple(scores.shape), (2, 7, 12))  # the decoder's length, not the source's
+
+    def test_decoder_hides_future_words_and_reads_the_source(self):
+        torch.manual_seed(3)
+        model = self.state["EncoderDecoderTransformerLM"](12)
+        sources = torch.randint(0, 12, (4, 8))
+        decoder_inputs = torch.randint(0, 12, (4, 7))
+        scores = model(sources, decoder_inputs)
+        self.assertEqual(tuple(scores.shape), (4, 7, 12))
+        changed = decoder_inputs.clone()
+        changed[:, 3] = (changed[:, 3] + 1) % 12
+        torch.testing.assert_close(scores[:, :3], model(sources, changed)[:, :3], atol=1e-6, rtol=1e-5)
+        self.assertFalse(torch.allclose(scores[:, 3:], model(sources, changed)[:, 3:]))
+        other_sources = sources.clone()
+        other_sources[:, 2] = (other_sources[:, 2] + 1) % 12
+        self.assertFalse(torch.allclose(scores, model(other_sources, decoder_inputs)))
+
+    def test_encoder_reads_in_both_directions(self):
+        torch.manual_seed(4)
+        model = self.state["EncoderDecoderTransformerLM"](12)
+        sources = torch.randint(0, 12, (3, 8))
+        changed = sources.clone()
+        changed[:, 7] = (changed[:, 7] + 1) % 12
+        self.assertFalse(torch.allclose(model.encode(sources)[:, 0], model.encode(changed)[:, 0]))
 
 
 if __name__ == "__main__":

@@ -27,6 +27,22 @@ vector match the notebook's cat-weight cell.
 
 Alt text for each figure is in the notebook beside the image.
 
+## 02-attention-shapes-mai.png
+
+Status: generated (MAI-Image-2.6) with the helper in
+`03-language-model-foundations/03-language-models/scripts/generate_illustrations.py`. The full prompt,
+acceptance criteria and prohibited content are in [02-attention-shapes-prompts.json](02-attention-shapes-prompts.json).
+Regenerate with `python scripts/generate_illustrations.py --manifest <path to that JSON> --force`
+from the 03-language-models folder.
+
+Used in: Section 1 of [the complete Transformer block](../02-complete-transformer-block.ipynb).
+Follows Q as 6 words x 16 numbers, regrouped into 4 stacked head sheets, scored, blended with V and
+glued back to 16, with the operation on every arrow and the shape under every stage.
+
+Accuracy note: text, colours, row counts and operation labels were checked against the notebook.
+Column counts per tile grid are illustrative (the model does not draw exact counts), so the notebook
+says the printed shapes are the exact part. Alt text is in the notebook beside the image.
+
 ## 01-independent-lookups.svg
 
 Status: a code-drawn static fallback for Section 7's clean vector animation.
@@ -43,31 +59,6 @@ The previous rich-graphics assets have been removed.
 
 Alt text: Cat and mat contribute different weighted value vectors to heads A and B.
 Their sums fill separate slices of sat's joined row; all four entries are kept.
-
-## 02-robot-block-workshop.png
-
-Status: generated with the available image-generation tool (model not exposed); transparent
-edges flattened onto a warm off-white background.
-
-Used in: 02-complete-transformer-block.ipynb, alongside the exact block diagram.
-
-> **Image prompt**
-> - **Target file:** `images/02-robot-block-workshop.png`
-> - **Teaches:** A playful workshop analogy for a block that gathers context, preserves earlier information, and processes each token separately.
-> - **Aspect ratio:** Wide landscape, approximately 16:9.
-> - **Prompt:** Create one original PNG illustration for the target file `learning/04-transformers/images/02-robot-block-workshop.png`.
->
->   Semantic anchor: a humorous, beginner-friendly companion to a technically correct pre-normalized Transformer block diagram. The reader already knows the sentence 'the cat sat on the mat'. The six colored tiles in the image represent its six token positions. The image is a metaphor for the forward pass of ONE Transformer block, not a fictional character or a literal depiction of neural-network hardware.
->
->   Aspect ratio: wide landscape, approximately 16:9. Make it richly illustrated, charming, highly legible, with a warm off-white background, subtle dot-grid, soft teal and green accents, appealing dimensional shading, clean separations, and a light visual joke. Invent a completely new friendly humanoid workshop robot with a rounded oval screen face, small desk-lamp antenna, soft sage-green and cream casing, and uncomplicated hands. It is an overworked but cheerful helper trying to do every job at once; show a little sweat drop and comically too many magnifying glasses. The robot must be a wholly original character: do not copy, imitate, or evoke a recognizable character, franchise, comic artist's style, vehicle-based robot, superhero, helmet silhouette, insignia, or logo.
->
->   Layout: a visually clear left-to-right workshop conveyor, with generous margins and seven distinct small stations. Maintain the SAME six colored position tiles, with the same count from the beginning to the end. First, the input tiles arrive. Second, the robot gently adjusts a large middle-position dial (normalize). Third, the robot peers at the tiles through several different colored magnifying glasses, all looking at the same group of tiles (parallel attention views; do not depict a separate robot per word). Fourth, a circular plus junction combines the attention update with a preserved copy of the input. Fifth, a second matching dial (normalize again). Sixth, six small separate workbenches, with exactly one tile at each bench and no mixing between benches (per-token feed-forward step). Seventh, a second circular plus junction combines that update with a preserved copy of the state after the first junction. Continue to six output tiles. Illustrate exactly two green bypass ribbons: the first starts BEFORE the first dial and rejoins at the FIRST plus; the second starts AFTER the FIRST plus and rejoins at the SECOND plus. The green ribbons bypass both their respective dial and work area. No other arrows, bypasses, or processing steps.
->
->   Use the plus symbols only where the two additions occur. Do not write any words, captions, labels, letters, numerals, equations, or speech bubbles anywhere in the image; explanatory labels will be supplied by notebook text. Do not include logos, trademarks, famous characters, watermarks, vehicles, weapons, or brand-resembling robot silhouettes.
-> - **Must show:** One original robot, six input and output tiles, attention views, individual workbenches, and two residual additions.
-> - **Must not show:** Copyrighted characters, logos, invented labels, or claims that the robot is a real model.
-> - **Alt text:** A friendly workshop robot uses several lenses to inspect colored token tiles. Two dials, two plus signs, separate workbenches, and green shortcut lines accompany the block diagram.
-> - **Accuracy note:** The lenses appear above individual tiles and the shortcut lines are schematic. The notebook explains that each head can look across allowed tokens and refers to the adjacent diagram for exact residual wiring.
 
 ## 04-reader-map.png
 
@@ -248,3 +239,38 @@ Used in: 05-modern-decoder-only-llm.ipynb
 > - **Must show:** Five cards with exact labels; clipboard lists vocab_size, d_model, n_layers; the three mappings point exactly d_model->hidden_size, n_layers->num_hidden_layers, n_kv_heads->num_key_value_heads; title exact.
 > - **Must not show:** Any words or numbers other than those specified; logos; Azure, Microsoft, Meta or other brand icons; people or faces; animals; mathematical formulas; watermarks; misspellings; cropped text; extra cards.
 > - **Alt text:** A teaching configuration is validated, mapped to Llama-style field names and written to model-config.json, so the next notebook can rebuild the same model.
+
+## 02-token-stream-belts-mai.png
+
+Status: generated (MAI-Image-2.6) with the helper in
+`03-language-model-foundations/03-language-models/scripts/generate_illustrations.py`. The full prompt,
+acceptance criteria and prohibited content are in [02-token-stream-belts-prompts.json](02-token-stream-belts-prompts.json).
+Regenerate with `python scripts/generate_illustrations.py --manifest <path to that JSON> --force`
+from the 03-language-models folder.
+
+Used in: Section 6 of [the complete Transformer block](../02-complete-transformer-block.ipynb).
+One tokenizer splits `the cat sat on the mat` into tokens, copied onto three belts (encoder-only,
+encoder-decoder, decoder-only). Each belt has its own `make_pairs`, then a Dataset, then a `collate_fn`
+(pad + masks) and a `batch` crate.
+
+Accuracy note: best of several MAI rounds. Known slips from the model: the encoder-only lane has no label card,
+the decoder-only `tgt_input` strip reads `the cat sat on on the` (one `on` too many), the encoder-decoder `tgt_mask`
+is a dotted grid rather than a clear triangle, and each lane draws its token row on two parallel strips.
+The notebook text states the correct contents.
+
+## 02-transformer-families-mai.png
+
+Status: generated (MAI-Image-2.6) with the helper in
+`03-language-model-foundations/03-language-models/scripts/generate_illustrations.py`. The full prompt,
+acceptance criteria and prohibited content are in [02-transformer-families-prompts.json](02-transformer-families-prompts.json).
+Regenerate with `python scripts/generate_illustrations.py --manifest <path to that JSON> --force`
+from the 03-language-models folder.
+
+Used in: Section 5 of [the complete Transformer block](../02-complete-transformer-block.ipynb).
+Three panels (encoder-only, decoder-only, encoder-decoder), each showing tokens, embeddings, a block stack
+with its attention rule, the output, and typical uses.
+
+Accuracy note: best of eight MAI rounds. Known slips from the model: the encoder-only input row puts `[MASK]` fourth
+(`the cat on [MASK] the mat`) although the lesson's example hides the third word, and its output row draws more bars
+than tokens; the encoder-decoder decoder output tiles carry stray sub-labels; the `memory` arrow starts at an
+embeddings slab instead of the top of the encoder. The notebook text states the correct contents.
