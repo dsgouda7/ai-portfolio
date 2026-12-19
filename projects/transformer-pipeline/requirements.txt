@@ -1,0 +1,6 @@
+datasets
+typing_extensions
+tokenizers
+torch
+transformers
+rotary-embedding-torch

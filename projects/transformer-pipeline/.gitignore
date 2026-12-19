@@ -1,0 +1,6 @@
+# generated artefacts and data -- do not commit
+data/
+runs/
+*.pt
+.venv/
+__pycache__/

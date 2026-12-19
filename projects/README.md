@@ -29,6 +29,16 @@ private manuscript copies.
 
 ---
 
+## [Transformer Pipeline](transformer-pipeline/)
+
+**Can a hand-written encoder-decoder Transformer be trained, evaluated and queried through a small, configurable pipeline, with every stage runnable on its own?**
+
+Encoder-decoder language model with RoPE attention, built from plain PyTorch layers, with a Hugging Face tokenizer and collator for data. `train`, `eval` and `infer` run as separate command-line stages that pass a checkpoint between them. Corpus, tokenizer, batch size, model size and device are all settings, from defaults, a JSON file or flags. Validated locally on CPU with 23 offline tests and one real-tokenizer run; not trained at a useful scale.
+
+`PyTorch` `Transformer` `RoPE` `Config-driven stages`
+
+---
+
 ## [FPL Squad Optimizer](fpl-squad-optimizer/)
 
 **Can a CPU-only ML model trained on community data assemble an FPL squad that performs in the range of an experienced human manager?**
