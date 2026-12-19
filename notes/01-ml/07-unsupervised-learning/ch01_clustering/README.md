@@ -4,7 +4,7 @@
 |---|---|
 | **Notebooks** | [Solution](notebook-solution.ipynb) · [Exercise](notebook-exercise.ipynb) |
 | **Track** | ML / 07-Unsupervised · SegmentAI |
-| **Prev** | [← Ch.6 RL](../../../exercises/01-ml/06-rl) |
+| **Prev** | [← Ch.6 RL](../../../archived/exercises/01-ml/06-rl) |
 | **Next** | [Ch.2 Dimensionality Reduction →](../ch02_dimensionality_reduction) |
 
 > K-Means, DBSCAN, HDBSCAN on UCI Wholesale Customers (440 rows, 6 features). Silhouette 0.52 achieved. See full story header in the notebooks.

@@ -218,7 +218,7 @@ After each exercise:
 
 - **[_infrastructure/README.md](_infrastructure/README.md)** — Infrastructure guide
 - **[IMPROVEMENT_PLAN.md](IMPROVEMENT_PLAN.md)** — Complete redesign roadmap
-- **[../notes/README.md](../notes/README.md)** — Theory and concepts
+- **[../notes/README.md](../../notes/README.md)** — Theory and concepts
 
 ---
 

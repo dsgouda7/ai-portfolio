@@ -9,10 +9,10 @@ A personal portfolio combining structured AI/ML study notes and hands-on enginee
 ```
 ai-portfolio/
 ├── notes/       ← Study material
-├── exercises/   ← Hands-on practice
 ├── playground/  ← Exploration & learning implementations
 ├── projects/    ← Production-grade engineering projects
 ├── learning/    ← Course implementations & guided projects
+├── archived/    ← Retired material kept for reference (exercises, old chapters)
 └── scripts/     ← Setup automation
 ```
 
@@ -23,7 +23,6 @@ ai-portfolio/
 | Surface | What is this? | When should I use it? | Where do I start? |
 |---|---|---|---|
 | Study notes | A concept-first AI/ML curriculum with math, model, agent, and infrastructure chapters. | You want explanations, derivations, and a dependency-ordered syllabus. | [Notes index](notes/README.md) |
-| Exercises | Practice problems aligned with the study notes. | You want to check understanding by implementing the concepts yourself. | [Exercises index](exercises/README.md) |
 | Learning tracks | Guided notebooks, projects, and role-oriented routes. | You want a structured sequence that joins concepts to applied work. | [Learning index](learning/README.md) |
 | Playground | Exploratory notebooks and course implementations. | You want to experiment with a topic without following a production route. | [Playground index](playground/README.md) |
 | Projects | End-to-end applications and engineering reference implementations. | You want to inspect, run, or extend a complete system. | [Projects index](projects/README.md) |
@@ -40,11 +39,9 @@ All learning content lives here: a **19-chapter ML curriculum**, a math foundati
 
 ---
 
-## `exercises/` — Hands-On Practice
+## `archived/exercises/` — Retired Practice Problems
 
-Complementary exercises that mirror the notes/ structure. Implement algorithms and concepts learned in theory.
-
-→ See [exercises/README.md](exercises/README.md) for the full index.
+The exercise set that mirrored the notes/ structure now lives in [archived/exercises/](archived/exercises/README.md). It is kept for reference and is no longer maintained alongside the notes.
 
 ---
 

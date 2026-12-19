@@ -1437,7 +1437,7 @@ The right architecture depends on your data location, workload profile, and oper
 
 - **[Chapter 7: RAG and Embeddings](../ch07-rag-and-embeddings)** — What gets stored (embeddings) and why (semantic similarity)
 - **[RAG Pipeline Project](../../../projects/ai/rag_pipeline)** — End-to-end implementation with vector database integration
-- **[Exercises: Vector DB Implementation](../../../exercises/03-ai/ch08-vector-db-exercises)** — Hands-on with HNSW, IVF, compression
+- **[Exercises: Vector DB Implementation](../../../archived/exercises/03-ai/ch08-vector-db-exercises)** — Hands-on with HNSW, IVF, compression
 
 ***
 

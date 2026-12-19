@@ -1055,7 +1055,7 @@ sequenceDiagram
 
 - **[Chapter 8: Vector Databases](../ch08-vector-dbs)** — Index structures (HNSW, IVF, DiskANN), compression, production architecture
 - **[RAG Pipeline Project](../../../projects/ai/rag_pipeline)** — End-to-end implementation with chunking, hybrid search, evaluation
-- **[Exercises: RAG Implementation](../../../exercises/03-ai/ch07-rag-exercises)** — Hands-on practice with embeddings, retrieval, and evaluation
+- **[Exercises: RAG Implementation](../../../archived/exercises/03-ai/ch07-rag-exercises)** — Hands-on practice with embeddings, retrieval, and evaluation
 
 ***
 

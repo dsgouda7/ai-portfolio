@@ -686,7 +686,7 @@ A single neuron — $z = \sigma(\mathbf{w}^\top\mathbf{x} + b)$ — is exactly l
 
 ## Exercise connection
 
-XGBoost and hyperparameter tuning from this chapter apply in **Step 3** of `exercises/01-ml/01-regression/src/models.py`:
+XGBoost and hyperparameter tuning from this chapter apply in **Step 3** of `archived/exercises/01-ml/01-regression/src/models.py`:
 
 | What you learned | Stub function | Step |
 |---|---|---|
@@ -694,4 +694,4 @@ XGBoost and hyperparameter tuning from this chapter apply in **Step 3** of `exer
 | Cross-validation for ensemble models | `XGBoostRegressor.train()` — CV loop | 3 |
 | Model registration + comparison | `ExperimentRunner.register()` then `.run_experiment()` | 4 |
 
-**Path:** `notebook-solution.ipynb` → `exercises/01-ml/01-regression/src/models.py` → `XGBoostRegressor.train()`
+**Path:** `notebook-solution.ipynb` → `archived/exercises/01-ml/01-regression/src/models.py` → `XGBoostRegressor.train()`

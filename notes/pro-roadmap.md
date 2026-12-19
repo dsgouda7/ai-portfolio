@@ -885,7 +885,7 @@ Every session follows this pattern:
 ### Week 23-25: Interview Preparation (Days 136-165)
 
 #### Days 136-150: Technical Interview Prep (15 days)
-- **Exercises:** [exercises/01-ml/01-regression](../exercises/01-ml/01-regression), [exercises/03-ai](../exercises/03-ai)
+- **Exercises:** [archived/exercises/01-ml/01-regression](../archived/exercises/01-ml/01-regression), [archived/exercises/03-ai](../archived/exercises/03-ai)
 - **Focus:** Implement algorithms from scratch, explain trade-offs
 
 **Daily routine:**

@@ -898,7 +898,7 @@ This chapter cleaned the raw data — removed outliers, analyzed missing pattern
 
 ## Exercise connection
 
-The concepts from this chapter map directly to `exercises/01-ml/01-regression/src/data-prep.py`:
+The concepts from this chapter map directly to `archived/exercises/01-ml/01-regression/src/data-prep.py`:
 
 | What you learned | Stub function | TODO # |
 |---|---|---|
@@ -910,4 +910,4 @@ The concepts from this chapter map directly to `exercises/01-ml/01-regression/sr
 | Mean / median / KNN imputation | `impute_mean()`, `impute_median()`, `impute_knn()` | #6–8 |
 | Imputation strategy selection | `select_imputation_strategy()` | #9–10 |
 
-**Path:** `notebook-solution.ipynb` (the working implementation) → `exercises/01-ml/01-regression/src/data-prep.py` (your stubs to fill in)
+**Path:** `notebook-solution.ipynb` (the working implementation) → `archived/exercises/01-ml/01-regression/src/data-prep.py` (your stubs to fill in)

@@ -499,7 +499,7 @@ Ch.6 introduces the **regression evaluation toolkit** — cross-validation, resi
 
 ## Exercise connection
 
-Ridge and Lasso from this chapter are the core of **Steps 1–2** in `exercises/01-ml/01-regression/src/models.py`:
+Ridge and Lasso from this chapter are the core of **Steps 1–2** in `archived/exercises/01-ml/01-regression/src/models.py`:
 
 | What you learned | Stub function | Step |
 |---|---|---|
@@ -507,4 +507,4 @@ Ridge and Lasso from this chapter are the core of **Steps 1–2** in `exercises/
 | Lasso (L1): `L = MSE + λΣ\|w\|` + feature selection | `LassoRegressor.train()` | 2 |
 | Cross-validation with regularized models | Both `train()` methods — CV loop + non-zero coeff count | 1–2 |
 
-**Path:** `notebook-solution.ipynb` → `exercises/01-ml/01-regression/src/models.py` → `RidgeRegressor.train()`, `LassoRegressor.train()`
+**Path:** `notebook-solution.ipynb` → `archived/exercises/01-ml/01-regression/src/models.py` → `RidgeRegressor.train()`, `LassoRegressor.train()`

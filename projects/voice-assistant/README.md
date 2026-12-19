@@ -356,7 +356,7 @@ This project uses open-source models and libraries:
 
 See also:
 - [playground/rag-agents](../playground/rag-agents) - RAG and agentic AI examples
-- [exercises/03-ai](../../exercises/03-ai) - AI/ML exercise templates
+- [archived/exercises/03-ai](../../archived/exercises/03-ai) - AI/ML exercise templates
 
 ---
 

@@ -525,4 +525,4 @@ make health-check
 ## Resources
 
 **Concept Review:**
-- [notes/08-devops-fundamentals/](../../notes/08-devops-fundamentals)
+- [notes/08-devops-fundamentals/](../../../notes/08-devops-fundamentals)

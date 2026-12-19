@@ -1,7 +1,7 @@
 # Exercise 05: FraudShield — Interactive Anomaly Detection System
 
 > **Learning Goal:** Implement IsolationForest/LOF/Autoencoder with plug-and-play experimentation and immediate feedback  
-> **Prerequisites:** Completed [notes/01-ml/05-anomaly-detection/](../../../notes/01-ml/05-anomaly-detection)  
+> **Prerequisites:** Completed [notes/01-ml/05-anomaly-detection/](../../../../notes/01-ml/05-anomaly-detection)  
 > **Time Estimate:** 5-6 hours (coding) + 1 hour (deployment, optional)  
 > **Difficulty:** ⭐⭐⭐ Intermediate-Advanced
 
