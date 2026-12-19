@@ -144,7 +144,8 @@ class PipelineTests(unittest.TestCase):
                        return_value=self.make_tokenizer()):
                 with redirect_stdout(io.StringIO()) as train_output:
                     main(['train', '--num-epochs', '2', '--log-every', '100'] + shared + small_model)
-                self.assertTrue((runs / 'checkpoint.pt').exists())
+                self.assertTrue((runs / 'last.pt').exists() and (runs / 'best.pt').exists())
+                self.assertFalse(list(runs.glob('*.tmp')))  # saving leaves no half-written files behind
                 self.assertIn('validation loss', train_output.getvalue())
 
                 with redirect_stdout(io.StringIO()):
@@ -153,8 +154,13 @@ class PipelineTests(unittest.TestCase):
                 self.assertTrue(0 < metrics['loss'] < 20 and 0 <= metrics['accuracy'] <= 1)
 
                 with redirect_stdout(io.StringIO()) as infer_output:
-                    main(['infer', '--output-dir', str(runs), '--prompt', 'hello world', '--new-tokens', '3', '--top-k', '2'])
-                self.assertEqual(infer_output.getvalue().count('\n'), 1)  # one printed line; it can be empty if only special tokens were generated
+                    main(['infer', '--output-dir', str(runs), '--checkpoint', 'last', '--prompt', 'hello world',
+                          '--new-tokens', '3', '--top-k', '2'])
+                self.assertIn('Loaded last.pt (epoch 2)', infer_output.getvalue())
+                self.assertEqual(infer_output.getvalue().count('\n'), 2)  # the "Loaded" line and one generated line
+
+                with self.assertRaisesRegex(FileNotFoundError, 'train stage'):
+                    main(['infer', '--output-dir', str(Path(folder) / 'nothing-here')])
 
 
 if __name__ == '__main__':

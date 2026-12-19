@@ -37,6 +37,8 @@ class Config:
     num_epochs: int = 10
     learning_rate: float = 1e-3
     log_every: int = 1  # print the loss every this many batches
+    save_every: int = 1  # write last.pt every this many epochs; best.pt is written whenever validation loss improves
+    resume: bool = False  # continue from last.pt in output_dir instead of starting from fresh weights
     seed: int = 7
 
     # inference
@@ -45,7 +47,8 @@ class Config:
     top_k: int = 0  # 0 means greedy; 5 means sample among the 5 best tokens
 
     # outputs and hardware
-    output_dir: str = "./runs/default"  # the checkpoint and metrics are written here
+    output_dir: str = "./runs/default"  # checkpoints and metrics are written here
+    checkpoint: str = "best"  # which file eval and infer load from output_dir: best or last
     device: str = "auto"  # auto, cpu or cuda
 
 
@@ -67,8 +70,11 @@ def parse_args(argv=None) -> tuple[str, Config]:
 
     defaults = Config()
     for field in fields(Config):  # one flag per setting, e.g. --batch-size
-        parser.add_argument("--" + field.name.replace("_", "-"), dest=field.name, default=None,
-                            type=type(getattr(defaults, field.name)))
+        flag, kind = "--" + field.name.replace("_", "-"), type(getattr(defaults, field.name))
+        if kind is bool:  # on/off settings get --resume and --no-resume
+            parser.add_argument(flag, dest=field.name, default=None, action=argparse.BooleanOptionalAction)
+        else:
+            parser.add_argument(flag, dest=field.name, default=None, type=kind)
     args = parser.parse_args(argv)
 
     values = asdict(defaults)

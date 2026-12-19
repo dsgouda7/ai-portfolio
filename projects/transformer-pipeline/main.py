@@ -7,7 +7,7 @@ from config import parse_args, with_model_from
 from data_loaders.text_data_loader.encoder_decoder_dataset_builder import EncoderDecoderDatasetBuilder
 from eval.eval import evaluate
 from inference.infer import TransformerInfer
-from train.checkpoint import load_checkpoint, save_checkpoint
+from train.checkpoint import load_checkpoint
 from train.train import TransformerTrainer
 from transformer_llm.encoder_decoder_transformer import EncoderDecoderTransformerLM
 
@@ -46,21 +46,24 @@ def train(config, builder, device):
     trainer = TransformerTrainer(
         model, vocab_size, builder.pad_token_id,
         num_epochs=config.num_epochs, learning_rate=config.learning_rate, log_every=config.log_every,
+        config=config, checkpoint_dir=config.output_dir, save_every=config.save_every,
     )
-    trainer.train(train_loader, val_loader)
+    # the trainer writes last.pt and best.pt into output_dir while it trains
+    trainer.train(train_loader, val_loader, resume=config.resume)
     print(f'Generated text after training: {generate(model, builder, config)}')
-
-    save_checkpoint(model, config, Path(config.output_dir) / 'checkpoint.pt')
-    return model
 
 
 def load_model(config, device):
     # the model's shape comes from the checkpoint; everything else (batch size, prompt, ...) from this run
-    saved_config, weights = load_checkpoint(Path(config.output_dir) / 'checkpoint.pt')
-    config = with_model_from(config, saved_config)
+    path = Path(config.output_dir) / f'{config.checkpoint}.pt'
+    if not path.exists():
+        raise FileNotFoundError(f'No checkpoint at {path}. Run the train stage first, or set --checkpoint to best or last.')
+    saved = load_checkpoint(path)
+    config = with_model_from(config, saved['config'])
     builder = EncoderDecoderDatasetBuilder(config)
     model = build_model(config, builder.tokenizer.vocab_size, device)
-    model.load_state_dict(weights)
+    model.load_state_dict(saved['model_state'])
+    print(f"Loaded {path.name} (epoch {saved['epoch']})")
     return config, builder, model
 
 
@@ -84,16 +87,15 @@ def main(argv=None):
     device = pick_device(config.device)
 
     if stage in ('train', 'all'):
-        builder = EncoderDecoderDatasetBuilder(config)
-        model = train(config, builder, device)
-    else:
+        train(config, EncoderDecoderDatasetBuilder(config), device)
+
+    if stage != 'train':
+        # eval, infer and all load the saved checkpoint, so every stage sees exactly the same model
         config, builder, model = load_model(config, device)
-
-    if stage in ('eval', 'all'):
-        evaluate_model(model, builder, config)
-
-    if stage == 'infer':
-        print(generate(model, builder, config))
+        if stage in ('eval', 'all'):
+            evaluate_model(model, builder, config)
+        if stage == 'infer':
+            print(generate(model, builder, config))
 
 
 if __name__ == '__main__':

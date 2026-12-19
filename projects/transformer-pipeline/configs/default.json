@@ -15,10 +15,13 @@
   "num_epochs": 10,
   "learning_rate": 0.001,
   "log_every": 1,
+  "save_every": 1,
+  "resume": false,
   "seed": 7,
   "prompt": "Hello, how are you?",
   "new_tokens": 10,
   "top_k": 0,
   "output_dir": "./runs/default",
+  "checkpoint": "best",
   "device": "auto"
 }
