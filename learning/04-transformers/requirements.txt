@@ -8,6 +8,7 @@ ipykernel
 nbclient
 nbconvert
 tokenizers
+transformers  # the T5 tokenizer loader and DataCollatorForSeq2Seq used in Part 2
 truststore  # lets the book download work behind company proxies
 torchtune
 torchao==0.10.0  # torchtune 0.6.x needs an API that newer torchao releases removed

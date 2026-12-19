@@ -59,8 +59,10 @@ or in this stage folder; there is no need to change the working directory.
 Reuses Part 1's multi-head attention, implements its full split-and-combine step, then
 adds private per-word processing and protected learning paths in one reusable block.
 It turns the output into word scores and a loss, names the three ways to wire a stack of blocks
-(encoder-only, decoder-only, encoder-decoder), and builds a small encoder-decoder end to end on a downloaded public-domain book
-(the download helper is [corpus.py](lib/corpus.py)).
+(encoder-only, decoder-only, encoder-decoder), and builds a small encoder-decoder end to end on a downloaded public-domain book.
+Section 6 builds the data steps by hand (`make_pairs`, `Dataset`, `collate_fn`, `DataLoader`) so each one is visible;
+Section 7 swaps in ready-made parts (the Hugging Face T5 tokenizer, one `reshape` into back-to-back blocks, and `DataCollatorForSeq2Seq`
+for padding and the decoder's shifted input) and spends its code on the model. The download helper is [corpus.py](lib/corpus.py).
 [Notebook](02-complete-transformer-block.ipynb) · [Theory notes](notes/02-complete-transformer-block-theory.md)
 
 ### Part 3A — Why a decoder-only model works

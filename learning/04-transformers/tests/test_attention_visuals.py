@@ -567,6 +567,7 @@ class ShortTransformerTests(unittest.TestCase):
         path = Path(__file__).resolve().parents[1] / "02-complete-transformer-block.ipynb"
         notebook = json.loads(path.read_text(encoding="utf-8"))
         cells = {cell.get("id"): "".join(cell["source"]) for cell in notebook["cells"]}
+        cls.cells = cells
         cls.state = {"torch": torch, "nn": torch.nn, "F": torch.nn.functional, "math": math, "SEED": 23,
                      }
         corpus = tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False, encoding="utf-8")
@@ -576,14 +577,15 @@ class ShortTransformerTests(unittest.TestCase):
         cls.state["CORPUS_FILE"] = Path(corpus.name)
         with redirect_stdout(io.StringIO()):
             try:  # the pretrained tokenizer is downloaded once, so offline machines without a cache skip
-                exec(cells["data-build"], cls.state)
+                for name in ["data-tokenize", "data-pairs", "data-build"]:
+                    exec(cells[name], cls.state)
                 cls.data_error = None
             except Exception as error:
                 cls.data_error = error
                 exec("from torch.utils.data import Dataset, DataLoader", cls.state)
                 cls.state.update(PAD_ID=0, BOS_ID=0, LABEL_PAD_ID=-100, vocab_size=32100,
                                  train_pairs=[([1, 2], [0, 3, 4])] * 40)
-            for name in ["data-dataset", "data-collate", "short-block", "short-model"]:
+            for name in ["data-dataset", "data-collate", "data-loader", "short-block", "short-ffn", "short-encoder-layer", "short-decoder-layer", "short-model"]:
                 exec(cells[name], cls.state)
 
     def need_data(self):
@@ -632,6 +634,54 @@ class ShortTransformerTests(unittest.TestCase):
         every_train_token = {t for source, target in state["train_pairs"] for t in source + target[1:]}
         self.assertTrue(every_train_token <= set(state["train_ids"]))
         self.assertGreater(split, 0)
+
+    def test_make_pairs_demo_shows_overlap_and_drops_the_partial_tail(self):
+        self.need_data()
+        pairs = self.state["make_pairs"](list(range(1, 13)), 4, 3, 3)
+        self.assertEqual(pairs, [([1, 2, 3, 4], [0, 5, 6, 7]), ([4, 5, 6, 7], [0, 8, 9, 10])])  # numbers 11 and 12 fit no window
+
+    def run_ready_made_cells(self, *names):
+        state = {"torch": torch, "nn": torch.nn, "F": torch.nn.functional, "math": math, "SEED": 23}
+        output = io.StringIO()
+        with patch.object(corpus, "ensure_corpus", return_value=self.state["CORPUS_FILE"]), \
+                redirect_stdout(output):
+            for name in names:
+                exec(self.cells[name], state)
+        return state, output.getvalue()
+
+    def test_ready_made_blocks_equal_hand_built_pairs_with_no_overlap(self):
+        self.need_data()
+        state, _ = self.run_ready_made_cells("short-data", "short-block", "short-ffn", "short-encoder-layer", "short-decoder-layer", "short-model", "short-run")
+        for ids, examples in [(state["train_ids"], state["train_examples"]),
+                              (state["val_ids"], state["val_examples"])]:
+            built = self.state["make_pairs"](ids, 32, 32, 64)  # a step as wide as the window means no overlap
+            self.assertEqual([e["input_ids"] for e in examples], [pair[0] for pair in built])
+            self.assertEqual([e["labels"] for e in examples], [pair[1][1:] for pair in built])
+        self.assertEqual(len(state["train_examples"]), len(state["train_ids"]) // 64)
+        batch = state["collate"](state["val_examples"][:4])
+        built = self.state["make_pairs"](state["val_ids"], 32, 32, 64)[:4]
+        self.assertEqual(batch["decoder_input_ids"].tolist(), [pair[1][:-1] for pair in built])
+        self.assertEqual(tuple(next(iter(state["loader"]))["input_ids"].shape), (min(32, len(state["train_examples"])), 32))
+
+    def test_collator_padding_is_hidden_from_the_model_and_the_loss(self):
+        self.need_data()
+        state, _ = self.run_ready_made_cells("short-data", "short-block", "short-ffn", "short-encoder-layer", "short-decoder-layer", "short-model", "short-run")
+        model, collate, scores_for = state["model"], state["collate"], state["scores_for"]
+        long, short = ({"input_ids": [3, 4, 5, 8, 9], "labels": [6, 7, 2, 1]},
+                       {"input_ids": [3, 4, 5], "labels": [6, 7]})
+        together, alone = collate([long, short]), collate([short])
+        self.assertEqual(together["labels"][1].tolist(), [6, 7, state["PAD_ID"], state["PAD_ID"]])  # padded answers hold the pad token, which the loss skips
+        self.assertEqual(together["attention_mask"][1].tolist(), [1, 1, 1, 0, 0])
+        self.assertEqual(together["decoder_input_ids"][1].tolist(), [state["BOS_ID"], 6, 7, state["BOS_ID"]])
+        with torch.no_grad():
+            torch.testing.assert_close(scores_for(model, together)[1, :2], scores_for(model, alone)[0],
+                                       atol=1e-5, rtol=1e-4)
+
+    def test_the_run_cell_starts_from_the_loss_of_a_model_that_knows_nothing(self):
+        self.need_data()
+        _, output = self.run_ready_made_cells("short-data", "short-block", "short-ffn", "short-encoder-layer", "short-decoder-layer", "short-model", "short-run")
+        self.assertIn("32, 32100)", output)  # one score for every vocabulary token at every decoder position
+        self.assertTrue(10.0 < float(output.split("loss: ")[1].split()[0]) < 11.0)  # near ln(32100), equal chances for every token
 
     def test_dataset_shifts_the_target_one_place(self):
         data = self.state["EncoderDecoderDataset"]([([5, 6], [0, 7, 8, 1])])
