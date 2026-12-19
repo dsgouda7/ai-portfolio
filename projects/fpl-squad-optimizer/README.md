@@ -747,6 +747,11 @@ The per-GW breakdown and interactive per-position RMSE are in the `/validation-r
 | `POST /api/squad/draft` | Validate and append a draft revision |
 | `POST /api/squad/commit` | Validate and append a committed revision plus readable JSON export |
 | `GET /performance-review` | Scores each final committed Gameweek squad with actual results, captaincy, chips, transfer hits, and automatic substitutions; compares it with the official average and Dream Team |
+| `GET /chip-advisor` | Chip rules, estimated extra points per chip this Gameweek, and a play-now-or-wait verdict learned from previous Gameweeks |
+| `GET /api/chips/rules` | The plain-English chip rules as JSON |
+| `GET /api/chips/advice` | Per-chip availability, forecast, calibration, estimate and verdict for the saved squad; accepts `model` |
+| `POST /api/chips/backtest` | Localhost-only JSON action that starts the walk-forward chip backtest in the background |
+| `GET /api/chips/backtest/status` | Backtest job state and progress |
 | `GET /validation-report` | Side-by-side pitch: model team vs oracle optimal per simulated GW, with full metrics dashboard. Requires simulation results. |
 | `GET /season-evaluation` | Separate strict current-season replay page with model/squad selection, readiness, jobs and saved reports |
 | `GET /api/season-evaluation` | Current recorded season, strict bundle readiness, available model families and saved-run index |
@@ -756,6 +761,42 @@ The per-GW breakdown and interactive per-position RMSE are in the `/validation-r
 | `GET /api/season-evaluation/runs/<run_id>` | Saved JSON report, including explicit blocked or failed outcomes |
 | `GET /api/season-evaluation/runs/<run_id>/predictions` | Player-prediction CSV, only for a completed successful run |
 | `GET /` | Redirects to `/generate-team` |
+
+### Chips: rules and the chip advisor
+
+Each of the four chips can be played **twice** a season, once per half. The first set must be
+played by the Gameweek 19 deadline and cannot be carried over; the second set is for Gameweek 20
+onwards. Only one chip can be played in a Gameweek. The rules, per the official Premier League
+guide and the FPL chip metadata:
+
+| Chip | Effect | Rules |
+|---|---|---|
+| Wildcard | All transfers that Gameweek are free and the squad is kept | Not in GW1; cannot be cancelled; banked free transfers are kept |
+| Free Hit | Unlimited free transfers for one Gameweek, then the squad reverts | Not in GW1; cannot be cancelled; not in both GW19 and GW20; banked free transfers are kept |
+| Bench Boost | The four bench players' points count | Can be cancelled before the deadline |
+| Triple Captain | Captain scores x3 instead of x2 (vice-captain if the captain does not play) | Can be cancelled before the deadline |
+
+[chips.py](chips.py) encodes these rules. `squad_state.set_chip` rejects an illegal chip, such as a
+second Wildcard in the same half or a Free Hit across GW19 and GW20. The advisor page
+(`/chip-advisor`) answers two questions for each chip still available in the current half:
+
+1. **How many extra points could it fetch this Gameweek?** The model forecasts every player.
+   Bench Boost adds your benched forecasts, Triple Captain adds your captain once more, and Free
+   Hit / Wildcard compare your best lineup with the best legal 15-player squad within your budget.
+2. **Is now a good time?** [chip_backtest.py](chip_backtest.py) replays every completed Gameweek of
+   your synced entry. For each one it retrains the XGBoost recipe on **earlier Gameweeks only**,
+   forecasts that Gameweek, plays each chip, and scores it with the real points. The ratio of
+   real to forecast points calibrates today's estimate. A Wildcard is followed for four Gameweeks
+   because its squad is kept. The decision rule is an optimal-stopping one: with *n* Gameweeks left
+   in the window, waiting is worth the expected best of the remaining weeks' estimates, so play now
+   if this week's estimate is at least that. In the last Gameweek of a window the advice is to use
+   it. A double Gameweek ahead holds back Bench Boost and Triple Captain, and a blank Gameweek
+   ahead holds back Free Hit, using the official fixture list.
+
+The backtest runs in about 20 seconds, is cached under `simulations/results/chip-backtests/`
+(ignored by Git) and starts automatically the first time the page needs it. It also re-scores
+your real lineups from the local data and reports how many match FPL's official points, as a check
+that the replay uses the right numbers. See [DESIGN.md](DESIGN.md#6-chip-advisor) for the method and its limits.
 
 ### Syncing to an official FPL account
 

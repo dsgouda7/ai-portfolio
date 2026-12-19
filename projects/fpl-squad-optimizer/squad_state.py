@@ -15,6 +15,7 @@ import pandas as pd
 
 from utils import DB_FILE, MAX_PLAYERS_PER_TEAM, MAX_SPEND, pick_starting_xi
 from opposition import SCORE_AUDIT_FIELDS
+from chips import ChipRuleError, check_chip_playable
 
 SQUAD_SIZE = 15
 POSITION_LIMITS = {'GK': 2, 'DEF': 5, 'MID': 5, 'FWD': 3}
@@ -478,7 +479,10 @@ def set_chip(state: dict[str, Any], chip: str | None) -> dict[str, Any]:
             raise SquadValidationError(f'Unknown chip: {chip}.')
         if int(updated['chips'][chip].get('remaining', 0)) < 1:
             raise SquadValidationError(f'No {chip.replace("_", " ")} chips remain.')
-    updated['active_chip'] = chip
+        try:
+            check_chip_playable(updated, chip, int(updated['game_week']))
+        except ChipRuleError as error:
+            raise SquadValidationError(str(error)) from error
     transfer_count = len(updated.get('transfers', []))
     free_transfers = int(updated.get('free_transfers', 1))
     updated['transfer_points_cost'] = (

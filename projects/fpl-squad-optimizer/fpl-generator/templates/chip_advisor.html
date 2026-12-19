@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FPL Chip Advisor</title>
+  <style>
+    :root {
+      --bg: #090d15;
+      --surface: #111722;
+      --surface-raised: #171f2c;
+      --border: #273245;
+      --text: #f2f5f8;
+      --muted: #8e9aae;
+      --green: #51d88a;
+      --red: #ff6b72;
+      --amber: #f4c95d;
+      --blue: #55b8e8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        linear-gradient(rgba(255,255,255,0.018) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.018) 1px, transparent 1px),
+        var(--bg);
+      background-size: 32px 32px;
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, sans-serif;
+    }
+    header {
+      min-height: 64px;
+      padding: 0.8rem max(1rem, calc((100vw - 1180px) / 2));
+      border-bottom: 1px solid var(--border);
+      background: rgba(9,13,21,0.94);
+      display: flex; align-items: center; gap: 1rem;
+      position: sticky; top: 0; z-index: 10;
+    }
+    .brand { font-size: 0.92rem; font-weight: 800; }
+    .brand span { color: var(--green); }
+    nav { margin-left: auto; display: flex; gap: 0.4rem; }
+    nav a {
+      color: var(--muted); text-decoration: none; font-size: 0.72rem;
+      border: 1px solid var(--border); border-radius: 5px; padding: 0.38rem 0.65rem;
+    }
+    nav a:hover, nav a.active { color: var(--text); border-color: var(--green); }
+    main { max-width: 1180px; margin: 0 auto; padding: 1.2rem 1rem 2.5rem; }
+    h1 { font-size: 1.45rem; margin: 0; }
+    .subtitle { margin: 0.25rem 0 0; color: var(--muted); font-size: 0.76rem; max-width: 760px; line-height: 1.5; }
+    .banner {
+      margin: 0.9rem 0 0; padding: 0.7rem 0.9rem; border-radius: 6px;
+      border: 1px solid var(--border); background: var(--surface); font-size: 0.74rem; line-height: 1.5;
+    }
+    .banner.warn { border-color: var(--amber); color: var(--amber); }
+    .banner.info { border-color: var(--blue); color: var(--blue); }
+    .banner.bad { border-color: var(--red); color: var(--red); }
+    .window {
+      display: flex; flex-wrap: wrap; gap: 0.6rem; margin: 1rem 0;
+    }
+    .pill {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 6px;
+      padding: 0.55rem 0.8rem; font-size: 0.72rem; color: var(--muted);
+    }
+    .pill strong { color: var(--text); }
+    .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.8rem; }
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 6px; overflow: hidden;
+      display: flex; flex-direction: column;
+    }
+    .card-head {
+      padding: 0.7rem 0.9rem; background: var(--surface-raised); border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; gap: 0.6rem;
+    }
+    .card-head h2 { margin: 0; font-size: 0.92rem; }
+    .badge {
+      font-size: 0.64rem; font-weight: 800; padding: 0.22rem 0.55rem; border-radius: 999px;
+      border: 1px solid var(--border); white-space: nowrap;
+    }
+    .badge.play_now { color: var(--green); border-color: var(--green); }
+    .badge.last_chance { color: var(--amber); border-color: var(--amber); }
+    .badge.wait { color: var(--blue); border-color: var(--blue); }
+    .badge.no_data, .badge.unavailable { color: var(--muted); }
+    .card-body { padding: 0.85rem 0.9rem; display: grid; gap: 0.7rem; }
+    .summary { color: var(--muted); font-size: 0.72rem; line-height: 1.5; margin: 0; }
+    .estimate { display: flex; align-items: baseline; gap: 0.6rem; }
+    .estimate strong { font-size: 2rem; }
+    .estimate span { color: var(--muted); font-size: 0.7rem; }
+    .headline { font-size: 0.82rem; font-weight: 700; margin: 0; }
+    ul.reasons { margin: 0; padding-left: 1.1rem; color: var(--muted); font-size: 0.72rem; line-height: 1.55; }
+    .facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; }
+    .fact { background: var(--surface-raised); border: 1px solid var(--border); border-radius: 5px; padding: 0.45rem 0.55rem; }
+    .fact b { display: block; font-size: 0.95rem; }
+    .fact span { color: var(--muted); font-size: 0.6rem; }
+    .detail { font-size: 0.7rem; color: var(--muted); line-height: 1.55; }
+    .detail b { color: var(--text); }
+    .chart { width: 100%; height: 92px; }
+    .chart-caption { color: var(--muted); font-size: 0.62rem; margin-top: -0.3rem; }
+    section.block { margin-top: 1.4rem; }
+    section.block h2 { font-size: 0.85rem; margin: 0 0 0.5rem; }
+    .rules { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.8rem; }
+    .rules .card-body { gap: 0.4rem; }
+    details { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 0.6rem 0.85rem; font-size: 0.72rem; color: var(--muted); line-height: 1.55; }
+    details summary { cursor: pointer; color: var(--text); font-weight: 700; }
+    button {
+      background: var(--surface-raised); color: var(--text); border: 1px solid var(--border);
+      border-radius: 5px; padding: 0.4rem 0.8rem; font-size: 0.72rem; cursor: pointer;
+    }
+    button:hover:not(:disabled) { border-color: var(--green); }
+    button:disabled { opacity: 0.5; cursor: default; }
+    .progress { height: 5px; background: #273245; border-radius: 5px; overflow: hidden; margin-top: 0.5rem; }
+    .progress div { height: 100%; background: var(--green); transition: width 0.3s; }
+    .loading { color: var(--muted); padding: 2rem 0; font-size: 0.8rem; }
+    @media (max-width: 900px) { .grid, .rules { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand"><span>FPL</span> Chip Advisor</div>
+    <nav>
+      <a href="/generate-team">Squad</a>
+      <a href="/performance-review">Performance</a>
+      <a class="active" href="/chip-advisor">Chip advisor</a>
+      <a href="/validation-report">Model validation</a>
+      <a href="/season-evaluation">Season evaluation</a>
+    </nav>
+  </header>
+
+  <main>
+    <h1>Chip advisor</h1>
+    <p class="subtitle">
+      How many extra points each chip could fetch this Gameweek, and whether now is a good time to use it.
+      Estimates come from the model's forecasts, adjusted by how those forecasts did in previous matchdays.
+    </p>
+    <div id="banners"></div>
+    <div id="content"><div class="loading">Scoring your squad for the next Gameweek...</div></div>
+
+    <section class="block">
+      <h2>How the chips work</h2>
+      <div id="rules"></div>
+    </section>
+    <section class="block">
+      <h2>How the estimate works</h2>
+      <details>
+        <summary>Forecast, calibration and the play-now-or-wait rule</summary>
+        <p><b>Forecast.</b> The model forecasts every player for the next Gameweek. Bench Boost adds your four benched players' forecasts.
+        Triple Captain adds your captain's forecast once more. Free Hit and Wildcard compare your best lineup with the best legal 15-player
+        squad within your budget.</p>
+        <p><b>Calibration.</b> Forecasts are optimistic when you pick the best of many. So for each previous Gameweek, a model trained only on
+        earlier Gameweeks played every chip, and the real points were counted. The ratio of real to forecast points scales today's forecast.
+        A Wildcard is judged over the next four Gameweeks, because its squad is kept.</p>
+        <p><b>Play now or wait.</b> Each previous Gameweek gives an estimate the same way, so together they show what a typical week offers.
+        With <i>n</i> Gameweeks left before the window closes, waiting is worth the expected best of the remaining weeks' estimates.
+        If this Gameweek's estimate is at least that, play now. The comparison uses estimates, not past results, because when you decide you
+        can only see an estimate, never the luck of the result. In the last Gameweek of the window, an unused chip is lost, so the advice is to use it.</p>
+        <p><b>Limits.</b> History comes from one season's Gameweeks, so it is a small sample. It cannot see injury news from the past.
+        Wildcard history uses overlapping four-Gameweek windows, so those samples are not independent. Double and blank Gameweeks are
+        flagged from the official fixture list, but their size is not learned from history.</p>
+      </details>
+    </section>
+  </main>
+
+  <script>
+    const D = {{ data|safe }};
+    const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[ch]));
+    const num = (value, digits = 1) => Number(value).toFixed(digits);
+    const signed = value => (value > 0 ? '+' : '') + num(value);
+
+    function renderRules() {
+      const rules = D.rules;
+      document.getElementById('rules').innerHTML = `
+        <details open><summary>Rules for all chips</summary><ul class="reasons">${rules.general.map(r => `<li>${esc(r)}</li>`).join('')}</ul></details>
+        <div class="rules" style="margin-top:0.8rem">${rules.chips.map(chip => `
+          <div class="card"><div class="card-head"><h2>${esc(chip.label)}</h2><span class="badge">${chip.cancellable ? 'can be cancelled' : 'cannot be cancelled'}</span></div>
+          <div class="card-body"><p class="summary">${esc(chip.summary)}</p>
+          <ul class="reasons">${chip.rules.map(r => `<li>${esc(r)}</li>`).join('')}</ul>
+          <p class="detail"><b>Often used for:</b> ${esc(chip.best_for)}</p></div></div>`).join('')}</div>`;
+    }
+
+    function historyChart(chip) {
+      const h = chip.history;
+      if (!h || !h.realized.length) return '';
+      const values = [...h.realized, chip.estimate, 0];
+      const top = Math.max(...values), bottom = Math.min(...values);
+      const span = (top - bottom) || 1, width = 320, height = 80, bar = width / h.realized.length;
+      const y = value => 6 + (height - 12) * (1 - (value - bottom) / span);
+      const bars = h.realized.map((value, i) => {
+        const y0 = y(0), y1 = y(value);
+        return `<rect x="${(i * bar + 1).toFixed(1)}" y="${Math.min(y0, y1).toFixed(1)}" width="${(bar - 2).toFixed(1)}" height="${Math.max(Math.abs(y0 - y1), 1).toFixed(1)}" fill="${value >= 0 ? '#3b6f57' : '#7a3a40'}"><title>GW${h.gameweeks[i]}: ${value}</title></rect>`;
+      }).join('');
+      const line = `<line x1="0" x2="${width}" y1="${y(chip.estimate).toFixed(1)}" y2="${y(chip.estimate).toFixed(1)}" stroke="#51d88a" stroke-dasharray="4 3"/>`;
+      return `<svg class="chart" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none">${bars}${line}</svg>
+        <div class="chart-caption">Real gain in GW${h.gameweeks[0]}-${h.gameweeks.at(-1)} (bars) against this week's estimate (dashed)</div>`;
+    }
+
+    function detailText(chip) {
+      const d = chip.detail || {};
+      if (chip.chip === 'bench_boost') return `Your bench: <b>${(d.players || []).map(esc).join(', ')}</b>.`;
+      if (chip.chip === 'triple_captain') return `Captain: <b>${esc(d.captain)}</b>.`;
+      const out = (d.players_out || []).map(esc).join(', ') || 'no one';
+      const inn = (d.players_in || []).map(esc).join(', ') || 'no one';
+      const extra = chip.chip === 'wildcard'
+        ? ` Judged over ${d.horizon} Gameweeks because the squad is kept.`
+        : ` Best squad scores ${num(d.best_points)} against ${num(d.baseline_points)} for yours.`;
+      return `Swap out: <b>${out}</b>.<br>Bring in: <b>${inn}</b>.${extra}`;
+    }
+
+    function renderChip(chip) {
+      const a = chip.availability;
+      const facts = chip.verdict === 'unavailable' ? '' : `
+        <div class="facts">
+          <div class="fact"><b>${num(chip.forecast)}</b><span>model forecast</span></div>
+          <div class="fact"><b>${chip.calibrated ? 'x' + num(chip.kappa, 2) : 'n/a'}</b><span>${chip.calibrated ? 'past accuracy' : 'not calibrated'}</span></div>
+          <div class="fact"><b>${chip.percentile !== undefined ? num(chip.percentile, 0) + '%' : 'n/a'}</b><span>of past estimates beaten</span></div>
+        </div>`;
+      const wait = '';
+      return `<div class="card">
+        <div class="card-head"><h2>${esc(chip.label)}</h2><span class="badge ${esc(chip.verdict)}">${esc(chip.headline)}</span></div>
+        <div class="card-body">
+          <p class="summary">${esc(chip.summary)}</p>
+          <div class="estimate"><strong>${chip.verdict === 'unavailable' ? '-' : signed(chip.estimate)}</strong><span>estimated extra points, GW${esc(D.advice.game_week)}${chip.chip === 'wildcard' ? ' and the next ' + (D.advice.chips.find(c => c.chip === 'wildcard').detail.horizon - 1) : ''}</span></div>
+          <ul class="reasons">${chip.reasons.map(r => `<li>${esc(r)}</li>`).join('')}</ul>
+          ${facts}
+          <div class="detail">${chip.verdict === 'unavailable' ? '' : detailText(chip)}</div>
+          ${historyChart(chip)}
+          <div class="detail">${a.available ? `Window: GW${a.window_first_gw}-${a.window_last_gw}, ${a.gameweeks_left} Gameweek${a.gameweeks_left === 1 ? '' : 's'} left including this one.` : ''}</div>
+        </div></div>`;
+    }
+
+    function renderAdvice(advice) {
+      D.advice = advice;
+      const w = advice.window;
+      const deadline = w.deadline ? new Date(w.deadline).toLocaleString([], {dateStyle: 'medium', timeStyle: 'short'}) : null;
+      const banners = [];
+      if (advice.data_behind) banners.push(`<div class="banner warn">Your local data is one Gameweek behind: it targets GW${advice.data_behind.local_gw} but the official next Gameweek is GW${advice.data_behind.official_gw}. Refresh and retrain on the Squad page for current estimates.</div>`);
+      if (!advice.backtest.has_entry) banners.push('<div class="banner info">Import your FPL team on the Squad page to learn from your own previous Gameweeks. Until then, estimates are uncalibrated and there is no play-now-or-wait advice.</div>');
+      if (!advice.schedule.known) banners.push('<div class="banner info">Could not reach the official fixture list, so double and blank Gameweeks are not flagged.</div>');
+      if (advice.backtest.status === 'failed') banners.push(`<div class="banner bad">Backtest failed: ${esc(advice.backtest.error)}</div>`);
+      if (advice.backtest.status === 'running') banners.push(`<div class="banner info">Learning from previous Gameweeks: ${esc(advice.backtest.message)}<div class="progress"><div style="width:${advice.backtest.progress}%"></div></div></div>`);
+      document.getElementById('banners').innerHTML = banners.join('');
+
+      const replay = advice.history && advice.history.replay;
+      const history = advice.history
+        ? `<div class="pill">Learned from <strong>${advice.history.gameweeks}</strong> completed Gameweeks (to GW${esc(advice.history.through_gw)})</div>
+           <div class="pill">Replay matched official points in <strong>${replay.exact}/${replay.gameweeks}</strong> Gameweeks</div>`
+        : '<div class="pill">No backtest yet</div>';
+      document.getElementById('content').innerHTML = `
+        <div class="window">
+          <div class="pill">Gameweek <strong>${advice.game_week}</strong></div>
+          <div class="pill">Set <strong>${w.half}</strong> of chips: <strong>GW${w.first_gw}-${w.last_gw}</strong>${deadline ? `, expires ${esc(deadline)}` : ''}</div>
+          <div class="pill"><strong>${w.gameweeks_left}</strong> Gameweeks left to use them</div>
+          ${history}
+          <button id="rerun" ${advice.backtest.status === 'running' || !advice.backtest.has_entry ? 'disabled' : ''}>Re-run backtest</button>
+        </div>
+        <div class="grid">${advice.chips.map(renderChip).join('')}</div>
+        ${advice.history ? `<details style="margin-top:0.8rem"><summary>What the backtest did</summary><ul class="reasons">${(advice.history.notes || []).map(n => `<li>${esc(n)}</li>`).join('')}</ul></details>` : ''}`;
+      const rerun = document.getElementById('rerun');
+      if (rerun) rerun.onclick = () => startBacktest();
+    }
+
+    async function startBacktest() {
+      const response = await fetch('/api/chips/backtest', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'});
+      const body = await response.json();
+      if (!response.ok) { document.getElementById('banners').innerHTML = `<div class="banner bad">${esc(body.error)}</div>`; return; }
+      poll();
+    }
+
+    async function poll() {
+      const status = await (await fetch('/api/chips/backtest/status')).json();
+      if (status.status === 'running') {
+        document.getElementById('banners').innerHTML = `<div class="banner info">Learning from previous Gameweeks: ${esc(status.message)}<div class="progress"><div style="width:${status.progress}%"></div></div></div>`;
+        setTimeout(poll, 1500);
+      } else {
+        load(false);
+      }
+    }
+
+    async function load(autostart = true) {
+      try {
+        const response = await fetch('/api/chips/advice');
+        const advice = await response.json();
+        if (!advice.ok) {
+          document.getElementById('content').innerHTML = `<div class="banner bad">${esc(advice.error)}</div>`;
+          return;
+        }
+        renderAdvice(advice);
+        if (autostart && advice.backtest.needs_run && advice.backtest.status !== 'running') startBacktest();
+        else if (advice.backtest.status === 'running') poll();
+      } catch (error) {
+        document.getElementById('content').innerHTML = `<div class="banner bad">Could not load advice: ${esc(error.message)}</div>`;
+      }
+    }
+
+    renderRules();
+    load();
+  </script>
+</body>
+</html>

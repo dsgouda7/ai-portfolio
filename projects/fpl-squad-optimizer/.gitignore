@@ -26,3 +26,5 @@ inference_out.txt
 *.log
 squads/
 *.tmp
+
+simulations/results/chip-backtests/

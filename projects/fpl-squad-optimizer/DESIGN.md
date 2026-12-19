@@ -302,3 +302,60 @@ No Azure infrastructure is included. The Docker web entry point still uses
 Flask's local development bind; production/container serving needs an explicit
 network/WSGI configuration. Documentation corrections do not imply that these
 unrelated deployment or legacy-evaluation issues have been repaired.
+
+## 6. Chip advisor
+
+Implemented in [chips.py](chips.py) (rules, estimates, stopping rule),
+[chip_backtest.py](chip_backtest.py) (walk-forward replay), [chip_advice.py](chip_advice.py)
+(assembly) and [chips_web.py](chips_web.py) (routes and background job).
+
+### Rules
+
+Four chips, two sets: Gameweeks 1-19 and 20-38. Wildcard and Free Hit start in GW2. Only one chip per
+Gameweek, one of each chip per half, and no Free Hit in both GW19 and GW20. `squad_state.set_chip`
+enforces this through `chips.check_chip_playable`; availability is derived from
+`state['chips'][chip]['used_gameweeks']`, which the official-entry sync already fills.
+
+### Estimate
+
+For the next Gameweek, from the saved squad after its recommended free transfers:
+
+- Bench Boost = forecast of the four benched players under the best legal XI.
+- Triple Captain = forecast of the captain (one extra copy).
+- Free Hit = best legal 15-player squad (shared MILP, budget = selling value + bank) minus the
+  current squad's own best lineup, both scored with the captain doubled.
+- Wildcard = the same one-week gap, scaled by its realised four-Gameweek persistence.
+
+### Calibration from previous matchdays
+
+`chip_backtest.run_chip_backtest` takes each completed Gameweek of the synced entry, trains the XGBoost
+recipe on rows before it, forecasts it, and scores every chip against the real points through
+`performance_reviewer.score_saved_squad`, so substitutions and captain fallback follow the official rules.
+Its output is, per Gameweek, a forecast and a realised uplift for each chip. `kappa` is the sum of
+realised over the sum of forecast, clipped to a sensible range and applied to today's forecast. With fewer
+than five Gameweeks it is not applied (Bench Boost and Triple Captain use 1.0, Free Hit and Wildcard 0.5,
+because picking the best of many forecasts is optimistic).
+
+Realised points are compared with a model-managed replay: the model chooses lineups, captains and the
+Free Hit / Wildcard squads. The baseline is the model's lineup on the user's real squad, so the gain isolates
+the chip. A separate check re-scores the user's real lineups and compares the totals with FPL's
+official points.
+
+### Play now or wait
+
+With `n` Gameweeks left in the window, waiting is worth `V[n-1]` where `V[k] = E[max(X, V[k-1])]`, `V[0] = 0`,
+and `X` is the calibrated forecast for each previous Gameweek. Play now when this week's estimate is at least `V[n-1]`.
+The sample is made of estimates, not results, because a decision can only use an estimate. In the last
+Gameweek of a window the chip is used or lost. A double Gameweek later in the window (four or more teams)
+holds back Bench Boost and Triple Captain; a blank Gameweek holds back Free Hit.
+
+### Known limits
+
+- One season's Gameweeks is a small sample, and the draws are treated as independent. Wildcard windows overlap.
+- Features come from the shifted feature cache, not frozen deadline snapshots, so past injury news and
+  the live eligibility filter are not reproduced. Backtest forecasts use the XGBoost recipe, and
+  live estimates use whichever model the page is given (default XGBoost).
+- Double and blank Gameweeks are detected from the official fixture list, but their size is not learned.
+- Replay data needs a synced official entry. Without one the page shows rules and uncalibrated estimates only.
+- The page reads the local snapshot. If the official next Gameweek is ahead of the local target, the page says so.
+

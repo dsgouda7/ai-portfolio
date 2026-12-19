@@ -63,6 +63,7 @@ from squad_state import (
 from performance_reviewer import build_performance_review
 from squad_optimizer import select_best_advisor_side
 from evaluation_web import create_evaluation_blueprint
+from chips_web import create_chip_blueprint
 from fpl_account import (
     FplEntrySyncError,
     sync_public_entry,
@@ -552,6 +553,69 @@ def _remaining_transfer_allowance(state: dict) -> int:
         int(state.get('free_transfers', 1))
         - len(state.get('transfers', [])),
     )
+
+
+def _chip_live_context(requested_model: str) -> dict:
+    """Score the saved squad for the next Gameweek without writing any state."""
+    artifacts = available_model_artifacts()
+    if not artifacts:
+        raise RuntimeError('No trained models found. Run train\\train.py first.')
+    model_type = requested_model if requested_model in artifacts else next(iter(artifacts))
+    with _ARTIFACT_LOCK:
+        checkpoint = joblib.load(artifacts[model_type])
+        validate_checkpoint_cutoff(checkpoint)
+        epl_members = checkpoint.get('epl_members')
+        runtime = get_runtime_context(DB_FILE)
+        all_data, _ = load_or_build_feature_cache(DB_FILE, build_features)
+        full_pool = score_checkpoint_snapshot(
+            all_data, checkpoint, runtime['snapshot_game_week']
+        )
+    pool = full_pool.copy()
+    if epl_members is not None:
+        pool = pool[pool.apply(lambda r: _elig_key(r) in epl_members, axis=1)].copy()
+    try:
+        eligibility = get_eligibility()
+    except Exception as exc:
+        print(f'  Warning: eligibility check failed ({exc}), proceeding without filter')
+        eligibility = {}
+    eligible_pool = (
+        pool[pool.apply(
+            lambda r: eligibility.get(_elig_key(r), ELIG_ABSENT).eligible, axis=1
+        )].copy()
+        if eligibility else pool.copy()
+    )
+
+    current_state = load_working_state()
+    if current_state is None:
+        raise RuntimeError(
+            'No squad is saved yet. Generate or import a team on the main page first.'
+        )
+    rolled = roll_to_game_week(current_state, runtime['target_game_week'], runtime['season'])
+    state = refresh_player_data(rolled, full_pool, eligibility)
+    scored_squad = score_squad_from_pool(_state_frame(state), full_pool)
+    selling_prices = {int(p['id']): int(p['selling_price']) for p in state['players']}
+    transfer_squad = scored_squad.copy()
+    transfer_squad['value'] = transfer_squad['id'].astype(int).map(selling_prices)
+    budget = int(transfer_squad['value'].sum()) + int(state['bank'])
+    recommendations = (
+        suggest_transfers(
+            transfer_squad, eligible_pool,
+            transfer_limit=_remaining_transfer_allowance(state),
+            max_per_team=MAX_PLAYERS_PER_TEAM, max_spend=budget,
+        )
+        if state.get('official_entry') else []
+    )
+    squad = _apply_recommended_transfers(scored_squad, recommendations)
+    return {
+        'squad': squad, 'pool': eligible_pool, 'budget': budget, 'state': state,
+        'runtime': runtime, 'model_type': model_type,
+        'transfers_applied': len(recommendations),
+    }
+
+
+app.register_blueprint(create_chip_blueprint(
+    Path(DB_FILE), _TRAINING_GUARD, _ARTIFACT_LOCK, _chip_live_context
+))
 
 
 # ---------------------------------------------------------------------------
