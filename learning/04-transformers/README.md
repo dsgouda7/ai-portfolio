@@ -65,41 +65,33 @@ Section 7 swaps in ready-made parts (the Hugging Face T5 tokenizer, one `reshape
 for padding and the decoder's shifted input) and spends its code on the model. The download helper is [corpus.py](lib/corpus.py).
 [Notebook](02-complete-transformer-block.ipynb) · [Theory notes](notes/02-complete-transformer-block-theory.md)
 
-### Part 3A — Why a decoder-only model works
+### Part 3 — One growing page, the decoder-only model
 
-Hides future answers during next-word practice, and keeps the rules for predicting
-separate from the rules for picking the word that actually gets written.
-[Notebook](03a-decoder-only-language-model-theory.ipynb) · [Theory notes](notes/03-decoder-only-language-model-theory.md)
+Takes Part 2's reader away and keeps the writer. Shows that a model reading its own page can
+cheat unless later words are hidden, measures that against the lowest loss an honest guesser
+could reach, pads batches safely, writes one word at a time (greedy, temperature, top-k), and
+ends with the cost of re-reading the page for every new word.
+[Notebook](03-decoder-only-language-model.ipynb) · [Theory notes](notes/03-decoder-only-language-model-theory.md)
 
-### Part 3B — Decoder-only PyTorch lab
+### Part 4 — Does the writer use its source?
 
-Implements Part 3A in PyTorch: batches of unequal sentences, next-word training, and
-generation that reuses earlier work without changing its answers.
-[Notebook](03b-decoder-only-language-model-lab.ipynb)
-
-### Part 4A — Why cross-attention exists
-
-Gives a writer access to every position of a separate source, instead of squeezing
-the whole input into one pooled summary.
-[Notebook](04a-encoder-decoder-and-cross-attention-theory.ipynb) · [Theory notes](notes/04-encoder-decoder-and-cross-attention-theory.md)
-
-### Part 4B — Encoder-decoder PyTorch lab
-
-Trains a reader-and-writer model to reverse short lists, then compares practice with
-the correct earlier words against generation from its own guesses.
-[Notebook](04b-encoder-decoder-and-cross-attention-lab.ipynb)
+Reuses Part 2's encoder-decoder on a reversal job where the source decides every answer.
+Tests the writer with somebody else's source, compares a row per source word with one
+averaged note, scores practice against writing, and reads the cross-attention table.
+[Notebook](04-encoder-decoder-and-cross-attention.ipynb) · [Theory notes](notes/04-encoder-decoder-and-cross-attention-theory.md)
 
 ### Part 5 — Inside a modern decoder-only LLM
 
 Looks at the block changes in current LLMs that improve scaling, long context, and
-memory use, while next-word prediction stays exactly the same.
+memory use, while next-word prediction stays exactly the same. It also builds the
+KV cache that answers Part 3's re-reading complaint.
 [Notebook](05-modern-decoder-only-llm.ipynb) · [Theory notes](notes/05-modern-decoder-only-llm-theory.md)
 
 ## Quick revision notes
 
 A complete Transformer encoder-decoder in short, copyable code, using list reversal
 (`7 3 4` becomes `4 3 7`) to show why the writer keeps every source note open.
-[Transformer encoder-decoder](notes/04b-minimal-transformer-encoder-decoder-notes.md)
+[Transformer encoder-decoder](notes/04-minimal-transformer-encoder-decoder-notes.md)
 
 ## Optional route
 
@@ -129,11 +121,9 @@ The handwritten theory notes and quick revision notes listed above.
 |---|---|---|
 | 1 | How can words gather context, notice position, and use different mixing weights at once? | **New mechanism:** attention, position, and the move from one head to several; Stage 03 embedding rows are deliberate reuse. |
 | 2 | How do several lookups and private token refinements become one trainable block? | **New mechanism:** complete block; attention is deliberate reuse. |
-| 3A | How can a model practise next-token prediction without reading the answer? | **New mechanism:** future-blind visibility; shifting and training/generation are deliberate reuse. |
-| 3B | How do those rules survive batching, generation, and saved attention history? | **Deliberate reuse:** implement and check Part 3A's contracts. |
-| 4A | How can a writer look back at a separate source whenever it needs a detail? | **Deliberate reuse:** reader/writer roles; **new mechanism:** Transformer source memory and cross-attention. |
-| 4B | Can a learned writer reverse `[3, 1, 4, 1]` without being given its earlier answers? | **Deliberate reuse:** implement and measure Part 4A's source-to-target route. |
-| 5 | What changes inside a modern block while next-token prediction stays the same? | **New refinements** plus **deliberate reuse** of Part 1 position and Part 3 generation. |
+| 3 | How can one stack learn to continue text without seeing the word it is guessing? | **Deliberate reuse:** Part 2's layers without the reader, and shifted lessons; **new mechanism:** the causal rule, shown by a cheating experiment and an honest-loss floor. |
+| 4 | Does a writer really use the separate source it can look at? | **Deliberate reuse:** Part 2's encoder-decoder; **new evidence:** wrong-source and one-note tests, practice versus writing, and the cross-attention table. |
+| 5 | What changes inside a modern block while next-token prediction stays the same? | **New refinements** plus **deliberate reuse** of Part 1 position and Part 3 generation; a KV cache answers Part 3's re-reading complaint. |
 
 ![Five cards show how attention leads to blocks, causal writing, separate source memory, and modern refinements. Labels distinguish new work from deliberate reuse.](images/04-reader-map.png)
 *You can distinguish familiar foundations from each new Transformer mechanism.*
@@ -180,11 +170,9 @@ point for those mechanics.
 |---|---|---|---|
 | [1. Attention, Position, and RoPE](01-attention-and-position.ipynb) · [Theory](notes/01-attention-and-position-theory.md) | Let token positions retrieve useful context | Minimal attention, permutation failure, additive position, RoPE, Q/K/V, scaling, and independent heads | Shows why one shared mixing choice can trade off clues and how separate lookups change that |
 | [2. The Complete Transformer Block](02-complete-transformer-block.ipynb) · [Theory](notes/02-complete-transformer-block-theory.md) | Build one reusable shape-preserving unit | Reuse multi-head attention; add FFN, normalization, residuals, logits, loss, and backpropagation | Shared foundation for every Transformer family |
-| 3A | [Decoder-Only Theory Notebook](03a-decoder-only-language-model-theory.ipynb) · [Handwritten Theory](notes/03-decoder-only-language-model-theory.md) | Make one growing tape future-blind | Causal objective, shifted labels, three mask jobs, serial generation, temperature/top-k, and cache economics |
-| 3B | [Decoder-Only PyTorch Lab](03b-decoder-only-language-model-lab.ipynb) | Implement the Part 3A contracts | `Dataset`/`DataLoader`/collation, loss flattening, generation boundaries, and cache parity |
-| 4A | [Encoder-Decoder Theory Notebook](04a-encoder-decoder-and-cross-attention-theory.ipynb) · [Handwritten Theory](notes/04-encoder-decoder-and-cross-attention-theory.md) | Read one sequence and write another | Mean-pooling bottleneck, addressable source memory, cross-attention, exposure bias, and cache roles |
-| 4B | [Encoder-Decoder PyTorch Lab](04b-encoder-decoder-and-cross-attention-lab.ipynb) | Make source-to-target routing inspectable | Reversal training, rectangular cross-attention, learned routing, and teacher-forced/free-running evaluation |
-| [5. Modern Decoder-Only LLM](05-modern-decoder-only-llm.ipynb) · [Theory](notes/05-modern-decoder-only-llm-theory.md) | Keep next-token prediction but improve the block | RMSNorm, RoPE, grouped-query attention, and SwiGLU | Better training and inference trade-offs at current LLM scale |
+| [3. Decoder-Only Language Model](03-decoder-only-language-model.ipynb) · [Handwritten Theory](notes/03-decoder-only-language-model-theory.md) | Remove the reader and let one page continue itself | Shifted lessons, the lowest honest loss, the causal rule on versus off, right padding, and greedy and sampled writing | Cheating drives the loss far below what an honest guesser can reach; honest training settles on it |
+| [4. Encoder-Decoder and Cross-Attention](04-encoder-decoder-and-cross-attention.ipynb) · [Handwritten Theory](notes/04-encoder-decoder-and-cross-attention-theory.md) | Check that a writer really uses a separate source | A reversal job, a wrong-source test, a row per source word versus one averaged note, practice versus writing, and the cross-attention table | A swapped source drops accuracy to guessing; the cross-attention table mirrors the source |
+| [5. Modern Decoder-Only LLM](05-modern-decoder-only-llm.ipynb) · [Theory](notes/05-modern-decoder-only-llm-theory.md) | Keep next-token prediction but improve the block | RMSNorm, RoPE, grouped-query attention, SwiGLU, and a KV cache | Better training and inference trade-offs at current LLM scale |
 
 ## Architecture Choice in One View
 
@@ -201,7 +189,7 @@ Self-attention means looking among positions in the same stream. Causal means a 
 | Block family | Main operations in order | Where it can look |
 |---|---|---|
 | Encoder | Self-attention, then FFN | All valid positions in the available source. |
-| Decoder-only | Causal self-attention, then FFN | The current position and earlier positions on one growing tape. |
+| Decoder-only | Causal self-attention, then FFN | The current position and earlier positions on one growing page. |
 | Encoder-decoder writer | Causal self-attention, cross-attention, then FFN | Earlier target context first; separate source memory next. |
 
 This table isolates the information-moving steps. The residual paths that carry earlier states onward and normalization steps that control their scale remain part of the full blocks taught below; they are not removed.
@@ -224,6 +212,6 @@ sentence saying whether that evidence supports the bounded claim.
 |---|---|---|
 | 1 | [`01-attention-and-position.ipynb`](01-attention-and-position.ipynb), **“Chapter 1 Checkpoint”**: change only the minimal-attention query from `cat` to `mat`; measure the strongest non-self route | changing the query changes contextual routing |
 | 2 | [`02-complete-transformer-block.ipynb`](02-complete-transformer-block.ipynb), **“Chapter 2 Checkpoint”**: change only `NUM_HEADS` from `4` to `2`; measure head width and score-table shape | head count repartitions a fixed model width |
-| 3 | [`03b-decoder-only-language-model-lab.ipynb`](03b-decoder-only-language-model-lab.ipynb), **“Part 3B scorecard”**: change only `top_k` from `3` to `2`; measure the removed candidate | top-k changes the allowed sampling set, not learned weights |
-| 4 | [`04b-encoder-decoder-and-cross-attention-lab.ipynb`](04b-encoder-decoder-and-cross-attention-lab.ipynb), **“Part 4B scorecard”**: change only `SOURCE_LENGTH` from `4` to `5`; measure cross-attention shape | source length changes the addressable memory axis |
+| 3 | [`03-decoder-only-language-model.ipynb`](03-decoder-only-language-model.ipynb), **“Chapter 3 Checkpoint”**: change only `ANIMALS` to `["cat"] * 2 + ["dog"] * 2`; measure the floor | the floor measures how unpredictable the text is, not how good the model is |
+| 4 | [`04-encoder-decoder-and-cross-attention.ipynb`](04-encoder-decoder-and-cross-attention.ipynb), **“Chapter 4 Checkpoint”**: change only `ONE_NOTE_EPOCHS` from `12` to `36`; measure whole-answer accuracy | more training alone may not let one averaged note match a row per source word |
 | 5 | [`05-modern-decoder-only-llm.ipynb`](05-modern-decoder-only-llm.ipynb), **GQA “Your turn”**: change only `trial_kv_heads` among `1, 2, 4, 8`; measure cache elements | fewer KV heads reduce cache state while query-head count stays fixed |

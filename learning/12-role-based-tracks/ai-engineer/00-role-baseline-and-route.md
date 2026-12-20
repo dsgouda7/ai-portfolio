@@ -80,8 +80,8 @@ If you cannot localize a model failure below the API level, complete this phase.
 2. [Tokenization and Embeddings](../../03-language-model-foundations/02-tokenization-and-embeddings/02A-tokenization.ipynb)
 3. [Attention, Position, and RoPE](../../04-transformers/01-attention-and-position.ipynb)
 4. [The Complete Transformer Block](../../04-transformers/02-complete-transformer-block.ipynb)
-5. [Decoder-Only Language Models](../../04-transformers/03a-decoder-only-language-model-theory.ipynb)
-6. [Encoder-Decoder and Cross-Attention](../../04-transformers/04a-encoder-decoder-and-cross-attention-theory.ipynb)
+5. [Decoder-Only Language Models](../../04-transformers/03-decoder-only-language-model.ipynb)
+6. [Encoder-Decoder and Cross-Attention](../../04-transformers/04-encoder-decoder-and-cross-attention.ipynb)
 
 The [Transformer Foundations README](../../04-transformers/README.md) defines the three-part contract and fresh-kernel behavior.
 

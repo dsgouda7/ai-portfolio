@@ -109,11 +109,24 @@ The final model stacks these blocks, normalizes once more, and maps each positio
 
 Weight tying saves a second large vocabulary matrix and keeps input/output token geometry connected. Equal values are not enough to prove tying; both paths must share the same stored parameter.
 
-## 7. Why this family still fits generation
+## 7. A KV Cache Stops the Re-Reading
+
+Part 3 ended with a complaint: to write one new word, the model re-read the whole page. But for a word already on the page, its keys and values never change. The causal rule hides later words from it, and RoPE rotated its key by its own position. So keep them. A new word adds its own query, key and value; its key and value join the saved ones, and its query reads them all.
+
+Two details make the cache correct, not just fast:
+
+- Rotate the new word's query and key by its **real position**, not by position 0.
+- Saved keys are already rotated. Append them as they are.
+
+In the notebook, cached and full-page scores agreed to rounding error, and writing 10 tokens after a 3-token prompt processed 12 positions instead of 75. With 4 key/value heads instead of 8, the cache held half the numbers. This is where GQA pays off.
+
+Memory aid: **keep what never changes; only compute what is new.**
+
+## 8. Why this family still fits generation
 
 Modern decoder-only models remain ideal for chat, completion, and code generation because prompt and output share one causal sequence. RMSNorm, RoPE, GQA, and SwiGLU improve stability, position handling, cache cost, and feature selection. They do not change the next-token job that makes the family fit those use cases.
 
-## 8. Practical Failure Modes
+## 9. Practical Failure Modes
 
 - **Treating modern components as a new objective:** the model still learns by next-token prediction.
 - **Claiming RMSNorm is always better:** it has a simpler scale-only contract, not a universal quality guarantee.
@@ -122,6 +135,7 @@ Modern decoder-only models remain ideal for chat, completion, and code generatio
 - **Using an invalid head grouping:** query heads must divide evenly across K/V groups.
 - **Applying RoPE to values:** values carry retrieved content and should not receive positional rotation.
 - **Applying RoPE before head splitting:** feature pairs may cross the wrong head boundary.
+- **Rotating a cached key again, or starting new tokens at position 0:** cached scores stop matching the full page.
 - **Counting a tied output head twice:** tied storage is one parameter matrix with two uses.
 - **Reading attention maps as explanations:** routing weights are only one contribution to the final prediction.
 
