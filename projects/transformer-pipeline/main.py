@@ -25,6 +25,7 @@ def build_model(config, vocab_size, device):
         n_heads=config.n_heads,
         num_encoder_layers=config.num_encoder_layers,
         num_decoder_layers=config.num_decoder_layers,
+        dropout=config.dropout,
     )
     return model.to(device)
 

@@ -44,9 +44,9 @@ class ConfigTests(unittest.TestCase):
         self.assertEqual(config.num_epochs, Config().num_epochs)    # untouched settings keep the default
 
     def test_flags_keep_the_type_of_their_setting(self):
-        _, config = parse_args(['infer', '--learning-rate', '0.01', '--top-k', '5', '--corpus-dir', 'my_texts'])
+        _, config = parse_args(['infer', '--learning-rate', '0.01', '--top-k', '5', '--corpus-dir', 'my_texts', '--dropout', '0.2'])
 
-        self.assertEqual((config.learning_rate, config.top_k, config.corpus_dir), (0.01, 5, 'my_texts'))
+        self.assertEqual((config.learning_rate, config.top_k, config.corpus_dir, config.dropout), (0.01, 5, 'my_texts', 0.2))
 
     def test_a_misspelled_setting_in_the_file_is_reported(self):
         with tempfile.TemporaryDirectory() as folder:

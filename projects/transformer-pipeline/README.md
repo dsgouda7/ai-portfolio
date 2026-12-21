@@ -8,7 +8,7 @@ An encoder-decoder language model with rotary position embeddings (RoPE), writte
 
 ## Evidence status
 
-- **Locally validated:** `python -m unittest discover -s tests -q` (34 tests, CPU, offline) covers the model, the data builder, training, evaluation, inference, the config rules, checkpoint saving and resuming, and a train, eval and infer run through a checkpoint.
+- **Locally validated:** `python -m unittest discover -s tests -q` (40 tests, CPU, offline) covers the model, its starting weights and dropout, the data builder, training, evaluation, inference, the config rules, checkpoint saving and resuming, and a train, eval and infer run through a checkpoint.
 - **Locally validated, with network:** one run with the real T5 tokenizer and the default corpus (3 downloaded documents) trained 2 epochs, was stopped, resumed to 3 epochs in a new process, and was evaluated from both checkpoints. Its loss (about 10.2) shows only that the pipeline runs. It is not a quality result.
 - **Not done:** training on a corpus large enough to produce useful text, GPU runs, or a container image.
 
@@ -56,7 +56,7 @@ All settings live in [config.py](config.py). Every one is also a command-line fl
 |---|---|
 | Data | `corpus_dir`, `dataset_name`, `max_files`, `min_char_length`, `val_fraction` |
 | Tokenizer and examples | `tokenizer_name`, `source_len`, `target_len`, `batch_size` |
-| Model | `d_model`, `n_heads`, `num_encoder_layers`, `num_decoder_layers` |
+| Model | `d_model`, `n_heads`, `num_encoder_layers`, `num_decoder_layers`, `dropout` |
 | Training | `num_epochs`, `learning_rate`, `log_every`, `seed` |
 | Saving | `save_every`, `resume`, `checkpoint` (`best` or `last`, for eval and infer) |
 | Inference | `prompt`, `new_tokens`, `top_k` (0 means greedy) |
@@ -65,6 +65,16 @@ All settings live in [config.py](config.py). Every one is also a command-line fl
 **Use your own text.** Put `.txt` files in `corpus_dir` (at least two, so one can be held back). A folder that already holds `.txt` files is never downloaded into. If the folder is empty and `dataset_name` is empty too, you get an error that says what to add.
 
 **Use another tokenizer.** Set `tokenizer_name` to any Hugging Face seq2seq tokenizer that defines a pad token, for example `google/flan-t5-small`. The decoder starts from the pad token, which is the T5 convention, so tokenizers that expect a different start token need a code change.
+
+## Starting weights
+
+Every `nn.Linear` layer in the model starts from Xavier (`nn.init.xavier_uniform_`) instead of PyTorch's default, set in `EncoderDecoderTransformerLM._init_weights`. The word table keeps PyTorch's own start. The reason is the output head: with a 32,000-word vocabulary, Xavier gives it a small spread, so an untrained model starts at chance, about `ln(vocabulary size)`, instead of a little above it. The [Part 2 notebook](../../learning/04-transformers/02-complete-transformer-block.ipynb) (Section 5) explains why and measures it. The same notebook found that, over 9 training epochs on a small book, Xavier ended slightly behind the default. This is a starting-point choice, not a promise of a better model. Checkpoints saved by an earlier version still load, because only the starting values changed, not the layers.
+
+## Dropout
+
+One setting, `dropout` (default `0.1`; `0` turns it off), gives every number in three places that chance of being switched to zero while training: the word rows before the first layer, each encoder and decoder sub-layer's update before it is added to the row, and the attention weights. It only works in training. The trainer calls `model.train()` at the start of every epoch, and evaluation and generation call `model.eval()`. `F.scaled_dot_product_attention` knows nothing about `eval()`, so `RopeAttention` passes the real `dropout_p` only while `self.training` is true. The training loss in the logs is measured with dropout on, so it reads a little higher than the validation loss would at the same point.
+
+The [Part 2 notebook](../../learning/04-transformers/02-complete-transformer-block.ipynb) (Section 8) compared `0`, `0.1` and `0.2` on one small book. With no dropout the held-back loss bottomed out at epoch 10 and then climbed fast; with dropout it reached a lower loss and climbed more slowly. That is one small run, so treat `0.1` as a starting point, not a tuned value. `dropout` does not change the model's weights, so `eval` and `infer` do not need it from the checkpoint, and checkpoints saved before the setting existed still load.
 
 ## Layout
 

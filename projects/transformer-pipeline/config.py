@@ -32,7 +32,7 @@ class Config:
     n_heads: int = 4
     num_encoder_layers: int = 2
     num_decoder_layers: int = 2
-
+    dropout: float = 0.1  # chance of switching off each number in the three dropout places while training; 0 turns dropout off
     # training
     num_epochs: int = 10
     learning_rate: float = 1e-3

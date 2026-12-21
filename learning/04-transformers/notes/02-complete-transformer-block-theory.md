@@ -167,7 +167,34 @@ The notebook verifies non-zero gradients at the embedding table, an attention qu
 
 Backpropagation is a training-time credit-assignment process. It is not another layer used during generation. The forward path predicts; the backward path computes how learned parameters should change.
 
-## 9. Model families reuse the block differently
+## 9. The starting numbers set the first moves
+
+Every weight starts as a random number, and training nudges it. Two choices hide in "random".
+
+- **Random, not equal.** If every weight in the FFN starts at the same value, all 32 hidden units get the same gradient and stay copies of each other. In the notebook, one start gave 1 distinct gradient row out of 32, and a random start gave 32.
+- **The size.** A layer scales the spread of its numbers by about `w × √width`. Below 1 the numbers fade layer by layer, and above 1 they blow up. Xavier aims at a factor of 1 for bends that keep the signal, and Kaiming adds a little extra because ReLU and GELU cut about half of it. In 24 plain layers, a tiny start faded to about `1e-34`, a big one grew to about `1e10`, PyTorch's default faded to about `1e-13`, and Kaiming stayed nearest 1.
+
+Real blocks are more forgiving. LayerNorm and residual paths kept the stream between about 1 and 30 for every start, though the learning signal at the input still ranged from about 0.15 to 370. One size still matters directly: the output head. An untrained model should start at chance, `ln(vocabulary size)`. PyTorch's default head starts about 0.13 to 0.17 above it, a head with tiny weights starts on it, and a head with spread-1 weights starts far above it.
+
+**Memory line: random breaks the tie, size sets the first moves, and normalization forgives a lot but not the output head.**
+
+## 10. Dropout makes practice harder on purpose
+
+A model with millions of numbers learning from a small text can memorize it. Dropout makes training a little harder: on every training pass, each number in a chosen place is switched to zero with a small chance `p`, and the survivors are scaled up by `1 / (1 - p)`. The model cannot rely on any one number, so it spreads what it knows around.
+
+Three places carry it in the notebook's encoder-decoder, all set by one `dropout` value:
+
+- **The word rows**, before the first layer.
+- **Each sub-layer's update**, before it is added to the row: `x + drop(sublayer(norm(x)))`. The row itself keeps flowing past.
+- **The attention weights**, inside self-attention and cross-attention.
+
+Dropout belongs to training only. `model.train()` turns it on and `model.eval()` turns it off, so scoring and writing must call `eval()`. `F.scaled_dot_product_attention` does not know about `eval()`, so the attention code passes `dropout_p` only while the module is training.
+
+In the notebook, with no dropout the held-back loss bottomed out at epoch 10 (about 5.56) and climbed to about 6.41 by epoch 16. With dropout `0.1` it reached about 5.34 and was back to only 5.37 at epoch 16. Dropout did not make learning faster. It made memorizing slower.
+
+**Memory line: dropout is a training-only rule, and its payoff is time before overfitting, not speed.**
+
+## 11. Model families reuse the block differently
 
 | Family | What it does | Attention rule | Why it fits |
 |---|---|---|---|
@@ -177,8 +204,13 @@ Backpropagation is a training-time credit-assignment process. It is not another 
 
 The block components are shared. Masks and the source/target boundary change how information is allowed to move.
 
-## 10. Practical failure modes
+## 12. Practical failure modes
 
+- **Leaving dropout on while scoring or writing:** the model flips coins and gives different answers to the same input. Call `model.eval()`.
+- **Forgetting that `scaled_dot_product_attention` ignores `eval()`:** pass `dropout_p` only when training.
+- **Starting every weight at the same value:** hidden units stay copies of each other and learning cannot tell them apart.
+- **Copying a plain-stack start into a real block, or the reverse:** PyTorch's default fades in plain deep stacks but suits pre-norm blocks.
+- **Starting the output head with large weights:** the model begins confidently wrong and the loss starts far above `ln(vocabulary size)`.
 - **Expecting one set of weights to be two different lookups at once:** independent heads provide separate routing capacity.
 - **Assuming heads must be interpretable:** inspect behavior, but do not turn a heatmap into a causal explanation.
 - **Removing the FFN:** attention can route information but loses private nonlinear processing.

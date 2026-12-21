@@ -248,7 +248,7 @@ acceptance criteria and prohibited content are in [02-token-stream-belts-prompts
 Regenerate with `python scripts/generate_illustrations.py --manifest <path to that JSON> --force`
 from the 03-language-models folder.
 
-Used in: Section 6 of [the complete Transformer block](../02-complete-transformer-block.ipynb).
+Used in: Section 7 of [the complete Transformer block](../02-complete-transformer-block.ipynb).
 One tokenizer splits `the cat sat on the mat` into tokens, copied onto three belts (encoder-only,
 encoder-decoder, decoder-only). Each belt has its own `make_pairs`, then a Dataset, then a `collate_fn`
 (pad + masks) and a `batch` crate.
@@ -266,7 +266,7 @@ acceptance criteria and prohibited content are in [02-transformer-families-promp
 Regenerate with `python scripts/generate_illustrations.py --manifest <path to that JSON> --force`
 from the 03-language-models folder.
 
-Used in: Section 5 of [the complete Transformer block](../02-complete-transformer-block.ipynb).
+Used in: Section 6 of [the complete Transformer block](../02-complete-transformer-block.ipynb).
 Three panels (encoder-only, decoder-only, encoder-decoder), each showing tokens, embeddings, a block stack
 with its attention rule, the output, and typical uses.
 

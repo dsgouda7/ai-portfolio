@@ -4,11 +4,13 @@ from torch import nn
 from torch.nn import functional as F
 
 class RopeAttention(nn.Module):
-    def __init__(self, d_model: int, n_heads: int):
+    def __init__(self, d_model: int, n_heads: int, dropout: float = 0.0):
         super().__init__()
         self.d_model = d_model
         # number of attention heads
         self.n_heads = n_heads
+        # chance of switching off each attention weight while training (0 means never)
+        self.dropout = dropout
         self.head_dim = d_model // n_heads 
         self.q_proj = nn.Linear(d_model, d_model, bias=False)
         self.k_proj = nn.Linear(d_model, d_model, bias=False)
@@ -55,6 +57,11 @@ class RopeAttention(nn.Module):
         v = v.transpose(1,2)
 
         # apply Q.K^T attention
-        out = F.scaled_dot_product_attention(q,k,v, attn_mask=attn_mask, is_causal=is_causal and attn_mask is None)
+        # dropout_p switches off a share of the attention weights, but scaled_dot_product_attention knows nothing
+        # about model.eval(), so we pass the real value only while training and 0.0 otherwise
+        out = F.scaled_dot_product_attention(
+            q, k, v, attn_mask=attn_mask, dropout_p=self.dropout if self.training else 0.0,
+            is_causal=is_causal and attn_mask is None,
+        )
         out = out.transpose(1,2).reshape(bsz, q_len, self.d_model)
         return self.out_proj(out)

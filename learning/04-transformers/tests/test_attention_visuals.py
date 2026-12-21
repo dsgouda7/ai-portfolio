@@ -716,6 +716,7 @@ class ShortTransformerTests(unittest.TestCase):
     def test_padding_does_not_change_what_the_model_says_about_real_tokens(self):
         torch.manual_seed(6)
         model = self.state["EncoderDecoderTransformerLM"](12)
+        model.eval()
         data = self.state["EncoderDecoderDataset"]([([3, 4, 5], [0, 6, 7, 1]), ([3, 4, 5, 8, 9], [0, 6, 7, 2, 1])])
         collate = self.state["collate_fn"]
         together, alone = collate([data[0], data[1]]), collate([data[0]])
@@ -755,6 +756,7 @@ class ShortTransformerTests(unittest.TestCase):
     def test_decoder_hides_future_words_and_reads_the_source(self):
         torch.manual_seed(3)
         model = self.state["EncoderDecoderTransformerLM"](12)
+        model.eval()
         sources = torch.randint(0, 12, (4, 8))
         decoder_inputs = torch.randint(0, 12, (4, 7))
         scores = model(sources, decoder_inputs)
