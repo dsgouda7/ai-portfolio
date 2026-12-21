@@ -460,26 +460,27 @@ class ScoreFigureTests(unittest.TestCase):
 
     def test_shape_figure_names_the_shapes_the_attention_operations_produce(self):
         lesson = Path(__file__).resolve().parents[1]
-        rows = torch.zeros(1, 6, 16)
-        cut = rows.view(1, 6, 4, 4).transpose(1, 2)
+        rows = torch.zeros(2, 6, 16)
+        cut = rows.view(2, 6, 4, 4).transpose(1, 2)
         scores = cut @ cut.transpose(-2, -1)
         blended = torch.softmax(scores, dim=-1) @ cut
-        glued = blended.transpose(1, 2).contiguous().view(1, 6, 16)
+        glued = blended.transpose(1, 2).contiguous().view(2, 6, 16)
         shapes = [tuple(tensor.shape) for tensor in (rows, cut, scores, blended, glued)]
-        self.assertEqual(shapes, [(1, 6, 16), (1, 4, 6, 4), (1, 4, 6, 6), (1, 4, 6, 4), (1, 6, 16)])
-        prompts = json.loads((lesson / "images" / "02-attention-shapes-prompts.json")
-                             .read_text(encoding="utf-8"))
-        prompt = prompts[0]["prompt"]
+        with tempfile.TemporaryDirectory() as folder, patch.object(self.figures.Canvas, "save", autospec=True) as save:
+            self.figures.attention_shapes(Path(folder))
+        labels = {text.get_text() for text in save.call_args.args[0].texts}
+        plt.close(save.call_args.args[0].figure)
         for shape in shapes:
-            self.assertIn(str(shape), prompt)
+            self.assertIn(str(shape), labels)
         block = json.loads((lesson / "02-complete-transformer-block.ipynb")
                            .read_text(encoding="utf-8"))
         text = "\n".join("".join(cell["source"]) for cell in block["cells"])
-        self.assertIn(f"images/{prompts[0]['filename']})", text)
-        self.assertTrue((lesson / "images" / prompts[0]["filename"]).exists())
+        self.assertIn("images/02-attention-shapes-mai.png)", text)
+        self.assertTrue((lesson / "images" / "02-attention-shapes-mai.png").exists())
 
     def test_shape_diagram_draws_exact_feature_and_score_grid_counts(self):
         grids = {}
+        colors = {}
         save = self.figures.Canvas.save
 
         def check_grids(canvas, path):
@@ -487,20 +488,37 @@ class ScoreFigureTests(unittest.TestCase):
                 identifier = artist.get_gid()
                 if identifier is not None:
                     name, row, column = identifier.split(":")
-                    grids.setdefault(name, []).append((int(row), int(column)))
+                    position = (int(row), int(column))
+                    grids.setdefault(name, []).append(position)
+                    colors.setdefault(name, {})[position] = tuple(artist.get_facecolor())
             save(canvas, path)
 
         with tempfile.TemporaryDirectory() as folder, patch.object(self.figures.Canvas, "save", check_grids):
             self.figures.attention_shapes(Path(folder))
 
-        expected = {"input": (6, 16), "output": (6, 16)}
-        for head in range(4):
-            expected.update({f"regroup-{head}": (6, 4), f"score-{head}": (6, 6), f"blend-{head}": (6, 4)})
+        expected = {}
+        for batch in range(2):
+            expected.update({f"input-{batch}": (6, 16), f"output-{batch}": (6, 16)})
+            for head in range(4):
+                expected.update({f"regroup-{batch}-{head}": (6, 4),
+                                 f"score-{batch}-{head}": (6, 6), f"blend-{batch}-{head}": (6, 4)})
         self.assertEqual(set(grids), set(expected))
         for name, (rows, columns) in expected.items():
             with self.subTest(grid=name):
                 self.assertEqual(len(grids[name]), rows * columns)
                 self.assertEqual(set(grids[name]), {(row, column) for row in range(rows) for column in range(columns)})
+        identities = set()
+        for batch in range(2):
+            for head in range(4):
+                color = colors[f"regroup-{batch}-{head}"][(0, 0)]
+                identities.add(color)
+                for stage in ("regroup", "score", "blend"):
+                    self.assertEqual(set(colors[f"{stage}-{batch}-{head}"].values()), {color})
+                for stage in ("input", "output"):
+                    for row in range(6):
+                        for column in range(head * 4, (head + 1) * 4):
+                            self.assertEqual(colors[f"{stage}-{batch}"][(row, column)], color)
+        self.assertEqual(len(identities), 8)
 
     def test_figure_numbers_equal_the_numbers_the_notebook_computes(self):
         state = {"torch": torch, "math": math, "walkthrough": walkthrough,

@@ -37,13 +37,18 @@ The filename is retained so existing notebook links keep working.
 The [original prompt](02-attention-shapes-prompts.json) is historical, not the current generator.
 
 Used in: Section 1 of [the complete Transformer block](../02-complete-transformer-block.ipynb).
-Follows Q as 6 words x 16 numbers, regrouped into four fully visible 6 x 4 head grids,
-scored as four 6 x 6 grids, blended with V back into four 6 x 4 grids, then joined and mixed
-back to 16. Every stage names its operation and tensor shape.
+Retains the original five-stage stacked-card representation, with two independent sentence lanes.
+Each lane starts as a 6 x 16 projected Q grid, splits into four stacked 6 x 4 head cards,
+forms four 6 x 6 score cards, blends V into four 6 x 4 cards, then glues them back to 6 x 16.
+Q is shown; K and V have the same batch/head regrouping.
+The complete shapes have batch size 2, while the notebook's main code still uses batch size 1.
 
 Accuracy note: every grid has exact row and column counts, checked by the figure tests.
-Head colors apply before the learned output mix; gray final slots avoid implying that each output
-slice still belongs to one head. The grids show shapes, not measured activation values.
+Eight unique colors identify `(sentence, head)` slices throughout the five stages.
+A0 and B0 share learned head parameters, not token rows. The last grid shows glue **before**
+`W_O`; head colors do not imply fixed slices after that learned mix.
+Head cards overlap intentionally to match the original representation; their full grids are drawn
+and checked even where the front card occludes them. The grids show shapes, not measured activations.
 Alt text is in the notebook beside the image.
 
 ## 01-independent-lookups.svg

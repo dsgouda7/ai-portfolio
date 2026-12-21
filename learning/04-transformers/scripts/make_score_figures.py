@@ -186,55 +186,77 @@ def one_weight_one_knob(out: Path) -> Path:
 
 
 def attention_shapes(out: Path) -> Path:
-    canvas = Canvas(68, "Six words, sixteen slots: split, score, blend, join")
-    canvas.text(3, 9, "Every slot is one number. A, B, C and D identify the four heads.", 10, MUTED)
-    colors = [BLUE, AMBER, "#4ade80", "#c084fc"]
+    canvas = Canvas(86, "Two sentences: split Q/K/V, attend, glue")
+    canvas.text(3, 10, "Q is shown; K and V follow the same rearrangement. Projections read the full incoming row.",
+                9.5, MUTED)
+    palettes = [
+        [BLUE, AMBER, "#4ade80", "#c084fc"],
+        ["#fb7185", "#2dd4bf", "#fb923c", "#f472b6"],
+    ]
+    sentences = [TOKENS, ["the", "mat", "sat", "on", "the", "cat"]]
 
     def grid(left, top, rows, columns, width, height, column_colors, name):
+        outline = column_colors[0] if len(set(column_colors)) == 1 else MUTED
+        for thickness, alpha in [(5, 0.15), (1.2, 1.0)]:
+            canvas.axes.add_patch(FancyBboxPatch(
+                (left - 0.2, top - 0.2), width + 0.4, height + 0.4,
+                boxstyle="round,pad=0,rounding_size=0.3",
+                facecolor=BACKGROUND if alpha == 1.0 else "none",
+                edgecolor=outline, linewidth=thickness, alpha=alpha,
+            ))
+        background = matplotlib.colors.to_rgb(BACKGROUND)
         for row in range(rows):
             for column in range(columns):
+                color = column_colors[column]
+                fill = tuple(0.4 * value + 0.6 * base
+                             for value, base in zip(matplotlib.colors.to_rgb(color), background))
                 canvas.axes.add_patch(Rectangle(
-                    (left + column * width, top + row * height), width, height,
-                    facecolor=column_colors[column], edgecolor=BACKGROUND, linewidth=0.7,
+                    (left + column * width / columns, top + row * height / rows),
+                    width / columns, height / rows,
+                    facecolor=fill, edgecolor=color, linewidth=0.6,
                     gid=f"{name}:{row}:{column}",
                 ))
 
     stages = [
-        (10, "Q after W_Q", "one row per word", "(1, 6, 16)"),
-        (30, "Regroup", "view + transpose", "(1, 4, 6, 4)"),
-        (50, "Score", "Q @ K.T, scale, softmax", "(1, 4, 6, 6)"),
-        (70, "Blend", "weights @ V", "(1, 4, 6, 4)"),
-        (90, "Join + mix", "transpose, view, W_O", "(1, 6, 16)"),
+        (11.6, "Q after W_Q", "one row per word", "(2, 6, 16)"),
+        (31, "Regroup", "view + transpose", "(2, 4, 6, 4)"),
+        (51, "Score", "Q @ K.T, scale, softmax", "(2, 4, 6, 6)"),
+        (71, "Blend", "weights @ V", "(2, 4, 6, 4)"),
+        (91.6, "Glue (before W_O)", "transpose + view", "(2, 6, 16)"),
     ]
     for center, title, operation, shape in stages:
-        canvas.text(center, 16, title, 10, TEXT, ha="center", weight="bold")
+        canvas.text(center, 16, title, 9.5, TEXT, ha="center", weight="bold")
         canvas.text(center, 19.5, operation, 7.5, MUTED, ha="center")
-        canvas.text(center, 51, shape, 10, TEXT, ha="center")
-    for start in (18.2, 38.2, 58.2, 78.2):
-        canvas.arrow((start, 36), (start + 3, 36))
+        canvas.text(center, 70.5, shape, 10, TEXT, ha="center")
+    for batch, (tokens, colors) in enumerate(zip(sentences, palettes)):
+        top = 29 + batch * 26
+        letter = chr(65 + batch)
+        canvas.text(3, top - 7, f"Sentence {letter} (item {batch})", 9, TEXT, weight="bold")
+        for start, end in [(19.2, 22.8), (39.2, 42.8), (59.2, 62.8), (79.2, 80.8)]:
+            canvas.arrow((start, top + 4.8), (end, top + 4.8))
+        for stage, left in [("input", 4.4), ("output", 84.4)]:
+            grid(left, top, 6, 16, 14.4, 9.6, [color for color in colors for _ in range(4)],
+                 f"{stage}-{batch}")
+            for row, token in enumerate(tokens):
+                canvas.text(left - 0.7, top + row * 1.6 + 0.8, token, 8, TEXT, ha="right")
+            for head, color in enumerate(colors):
+                canvas.text(left + (head * 4 + 2) * 0.9, top - 4, f"{letter}{head}",
+                            8, color, ha="center", weight="bold")
+        for stage, center, columns in [("regroup", 31, 4), ("score", 51, 6), ("blend", 71, 4)]:
+            for head, color in enumerate(colors):
+                canvas.text(center + (head - 1.5) * 3.3, top - 6, f"{letter}{head}",
+                            8, color, ha="center", weight="bold")
+            # Draw back-to-front to retain the original stacked-card representation.
+            for head in range(3, -1, -1):
+                left = center - 4.9 + head * 1.1
+                grid(left, top - head * 1.1, 6, columns, 6.5, 9.6, [colors[head]] * columns,
+                     f"{stage}-{batch}-{head}")
 
-    grid(4.4, 29, 6, 16, 0.82, 2.6, [color for color in colors for _ in range(4)], "input")
-    grid(84.4, 29, 6, 16, 0.82, 2.6, [MUTED] * 16, "output")
-    for row, token in enumerate(TOKENS):
-        for left in (3.7, 83.7):
-            canvas.text(left, 29 + row * 2.6 + 1.3, token, 8, TEXT, ha="right")
-    for head, color in enumerate(colors):
-        canvas.text(4.4 + (head * 4 + 2) * 0.82, 26, chr(65 + head),
-                    8, color, ha="center", weight="bold")
-        for stage, start, columns in [("regroup", 23, 4), ("score", 42.5, 6), ("blend", 63, 4)]:
-            left = start + (head % 2) * 9
-            top = 24 + (head // 2) * 14
-            canvas.text(left + columns * 0.95 / 2, top - 2, f"Head {chr(65 + head)}",
-                        7.5, color, ha="center")
-            grid(left, top, 6, columns, 0.95, 1.45, [color] * columns, f"{stage}-{head}")
-
-    canvas.text(10, 55, "16 slots = 4 groups of 4", 8, MUTED, ha="center")
-    canvas.text(30, 55, "4 full grids, each 6 x 4", 8, MUTED, ha="center")
-    canvas.text(50, 55, "4 full grids, each 6 x 6", 8, MUTED, ha="center")
-    canvas.text(70, 55, "4 full grids, each 6 x 4", 8, MUTED, ha="center")
-    canvas.text(90, 55, "16 mixed output slots", 8, MUTED, ha="center")
-    canvas.text(3, 60, "Scoring adds away the 4 features. Its rows AND columns now count words.", 10, MUTED)
-    canvas.text(3, 64, "Blending V returns 4 features per head. Joining gives 16; W_O mixes them, so the output is gray.",
+    canvas.text(3, 75, "Each input and glued row has 16 slots. Each head card is 6 x 4; each score card is 6 x 6.",
+                9.5, MUTED)
+    canvas.text(3, 79, "Eight colored slices = 2 sentences x 4 shared heads. A0 and B0 share head weights, not token rows.",
+                9, MUTED)
+    canvas.text(3, 83, "Glue keeps all four slices for each word. W_O mixes them afterward; the head colors end at this join.",
                 9, MUTED)
     out.mkdir(parents=True, exist_ok=True)
     path = out / "02-attention-shapes-mai.png"
