@@ -1,4 +1,4 @@
-"""Download a public-domain book once and keep a clean plain-text copy for the notebooks.
+"""Provide a cached public-domain book and original, repeated-pattern teaching stories.
 
 The Project Gutenberg boilerplate stripping follows the approach used by the archived context-optimizer
 demo (archived/projects/context-optimizer/demo/prepare_extended_corpus.py): cut at the START/END markers,
@@ -48,3 +48,19 @@ def ensure_corpus(url=ALICE_URL, path=CORPUS_FILE):
     if not path.exists():  # only the first run needs the internet
         download_text(url, path)
     return path
+
+
+def make_animal_stories():
+    """Build original, deliberately repetitive stories for the small-model writing demo."""
+    stories = []
+    for animal in ["cat", "dog", "fox", "rabbit", "bear"]:
+        for place in ["mat", "bed", "rug", "grass"]:
+            for colour in ["red", "blue", "green", "yellow"]:
+                for toy in ["ball", "toy", "box", "stick"]:
+                    stories.append(
+                        f"The {animal} sat on the {place}. "
+                        f"It saw a {colour} {toy} near the door. "
+                        f"The {animal} went to the {toy} and played with it. "
+                        f"Then the {animal} went back to the {place} and fell asleep."
+                    )
+    return stories

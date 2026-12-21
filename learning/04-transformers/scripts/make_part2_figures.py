@@ -16,6 +16,7 @@ import argparse
 import contextlib
 import io
 import json
+import math
 from pathlib import Path
 
 import matplotlib
@@ -24,14 +25,17 @@ matplotlib.use("Agg")
 
 import matplotlib.pyplot as plt
 import seaborn as sns
+import torch
 from matplotlib.colors import ListedColormap
+from matplotlib.patches import Rectangle
 
 
 LESSON = Path(__file__).resolve().parents[1]
 NOTEBOOK = LESSON / "02-complete-transformer-block.ipynb"
 
-# Setup, the attention module, the FFN, LayerNorm, the block, the residual test and the wiring masks.
-FAST_CELLS = ["fecd2672", "0850d7a5", "b38fafc9", "4420a3da", "f81edb6b", "3e263a18", "fam-grids"]
+# Setup, the labelled-slot split, the attention module, the FFN, LayerNorm, the block, the residual test and the wiring masks.
+FAST_CELLS = ["fecd2672", "layout-labelled-rows-compute", "0850d7a5", "b38fafc9", "f81edb6b", "3e263a18",
+              "fam-grids"]
 # Setup, the whole short encoder-decoder, its training, and the three-dropout comparison.
 CURVE_CELLS = ["fecd2672", "short-data", "short-block", "short-ffn", "short-encoder-layer",
                "short-decoder-layer", "short-model", "short-run", "short-train", "7d28c652"]
@@ -56,6 +60,53 @@ def save(figure, out, filename):
     return path
 
 
+def score_word_pairs(state):
+    """Score the notebook's labelled slots word against word, with and without swapping words and heads.
+
+    The slot labels are divided by 100 to make queries, the word order is reversed to make different keys,
+    and 1 is added to make different values. These are artificial test values, not trained ones.
+    """
+    tokens, d_model, heads = state["TOKENS"], state["D_MODEL"], state["NUM_HEADS"]
+    width, sat, cat = state["layout_width"], state["layout_sat"], state["TOKENS"].index("cat")
+    q_word = state["layout_word_heads"].float() / 100                      # (1, words, heads, width)
+    k_word = q_word.flip(1)
+    wrong = q_word @ k_word.transpose(-2, -1)                              # (1, words, heads, heads)
+    q, k = q_word.transpose(1, 2), k_word.transpose(1, 2)                  # (1, heads, words, width)
+    v = q + 1.0
+    scores = q @ k.transpose(-2, -1)                                       # (1, heads, words, words)
+    products = q[0, 0, sat] * k[0, 0, cat]
+    torch.testing.assert_close(scores[0, 0, sat, cat], products.sum())
+    weights = torch.softmax(scores / math.sqrt(width), dim=-1)
+    blended = weights @ v                                                  # (1, heads, words, width)
+    joined = blended.transpose(1, 2).contiguous().view(1, len(tokens), d_model)
+    torch.testing.assert_close(joined[0, sat].view(heads, width), blended[0, :, sat])
+    return {"wrong": wrong, "scores": scores, "products": products, "blended": blended, "joined": joined}
+
+
+def word_pair_tables(state, out):
+    tokens, sat, cat = state["TOKENS"], state["layout_sat"], state["TOKENS"].index("cat")
+    result = score_word_pairs(state)
+    wrong, scores, products = result["wrong"], result["scores"], result["products"]
+    heads = scores.shape[1]
+    figure, axes = plt.subplots(1, 3, figsize=(15, 4.2), gridspec_kw={"width_ratios": [1, 1.25, 1]})
+    sns.heatmap(wrong[0, sat].numpy(), ax=axes[0], cmap="Reds", cbar=False, annot=True, fmt=".1f", annot_kws={"fontsize": 8},
+                xticklabels=[f"head {i}" for i in range(heads)], yticklabels=[f"head {i}" for i in range(heads)])
+    axes[0].set_title(f"Without the swap {tuple(wrong.shape)}:\nheads compared inside the word 'sat'\n(runs, but the wrong question)",
+                      fontsize=10)
+    sns.heatmap(scores[0, 0].numpy(), ax=axes[1], cmap="Blues", cbar=False, annot=True, fmt=".1f", annot_kws={"fontsize": 8},
+                xticklabels=tokens, yticklabels=tokens)
+    axes[1].add_patch(Rectangle((cat, sat), 1, 1, fill=False, edgecolor="#b91c1c", linewidth=3))
+    axes[1].set_xlabel("source word")
+    axes[1].set_ylabel("asking word")
+    axes[1].set_title(f"With the swap {tuple(scores.shape)}:\nhead 0's own word-by-word table\n(red box: sat -> cat)", fontsize=10)
+    axes[2].bar(range(len(products)), products.numpy(), color="#2a6f97")
+    axes[2].set_xticks(range(len(products)), [f"feature {i}" for i in range(len(products))], fontsize=8)
+    axes[2].set_ylabel("Q x K for one feature")
+    axes[2].set_title(f"sat -> cat in head 0: {len(products)} matching products\nadd up to the red box: "
+                      f"{products.sum().item():.3f} = {scores[0, 0, sat, cat].item():.3f}", fontsize=10)
+    return save(figure, out, "02-word-pair-tables.png")
+
+
 def attention_head_weights(state, out):
     weights, tokens = state["head_weights"][0].detach().numpy(), state["TOKENS"]
     figure, axes = plt.subplots(1, len(weights), figsize=(15, 3.5))
@@ -70,28 +121,37 @@ def attention_head_weights(state, out):
     return save(figure, out, "02-attention-head-weights.png")
 
 
-def ffn_activations(state, out):
-    tokens = state["TOKENS"]
-    figure, axes = plt.subplots(1, 2, figsize=(12, 3.8))
-    for axis, values, title in [
-        (axes[0], state["expanded"], f"Expanded private workspace: width {state['D_FF']}"),
-        (axes[1], state["ffn_output"], f"Projected back: width {state['D_MODEL']}"),
-    ]:
-        sns.heatmap(values[0].numpy(), ax=axis, cmap="RdBu_r", center=0, yticklabels=tokens, xticklabels=False)
-        axis.set_title(title)
-    return save(figure, out, "02-ffn-activations.png")
+def normalize_each_row(state):
+    """Shift one word's row by +8, stretch another's by 5, and let nn.LayerNorm even all rows out."""
+    tokens, width = state["TOKENS"], state["D_MODEL"]
+    torch.manual_seed(state["SEED"])
+    raw = torch.randn(len(tokens), width)
+    raw[1] += 8.0
+    raw[4] *= 5.0
+    normalized = torch.nn.LayerNorm(width)(raw).detach()
+    means, spreads = normalized.mean(dim=-1), normalized.std(dim=-1, unbiased=False)
+    assert means.abs().max() < 1e-5 and (spreads - 1).abs().max() < 1e-4
+    return raw, normalized
 
 
 def layernorm_before_after(state, out):
     tokens, width = state["TOKENS"], state["D_MODEL"]
-    figure, axes = plt.subplots(1, 2, figsize=(12, 3.8))
+    raw, normalized = normalize_each_row(state)
+    figure, axes = plt.subplots(1, 3, figsize=(16, 3.8), gridspec_kw={"width_ratios": [1, 1, 0.9]})
     for axis, matrix, title in [
-        (axes[0], state["raw_activations"], "Before LayerNorm: offsets and scales drift"),
-        (axes[1], state["normalized_activations"].detach(), "After LayerNorm: each token is conditioned"),
+        (axes[0], raw, "Before LayerNorm: offsets and scales drift"),
+        (axes[1], normalized, "After LayerNorm: each word row is conditioned"),
     ]:
         sns.heatmap(matrix.numpy(), ax=axis, cmap="RdBu_r", center=0, yticklabels=tokens,
                     xticklabels=[f"d{i}" for i in range(width)])
         axis.set_title(title)
+    places = range(len(tokens))
+    for values, label, style in [(raw.mean(dim=-1), "centre before", "o--"), (raw.std(dim=-1, unbiased=False), "spread before", "s--"),
+                                 (normalized.mean(dim=-1), "centre after", "o-"), (normalized.std(dim=-1, unbiased=False), "spread after", "s-")]:
+        axes[2].plot(places, values.numpy(), style, label=label)
+    axes[2].set_xticks(places, tokens)
+    axes[2].set_title("Each word row's centre (mean) and spread (std)", fontsize=10)
+    axes[2].legend(fontsize=8)
     return save(figure, out, "02-layernorm-before-after.png")
 
 
@@ -137,17 +197,16 @@ def dropout_held_back_loss(state, out):
         axis.plot(range(1, epochs + 1), curve, marker="o", markersize=3, label=f"dropout {dropout}")
     axis.set_xlabel("epoch")
     axis.set_ylabel("held-back loss")
-    axis.set_ylim(5.0, 6.8)
     axis.set_title("Same model, three dropout settings")
     axis.legend()
     return save(figure, out, "02-dropout-held-back-loss.png")
 
 
-FAST_FIGURES = [attention_head_weights, ffn_activations, layernorm_before_after,
+FAST_FIGURES = [word_pair_tables, attention_head_weights, layernorm_before_after,
                 block_corrections, residual_gradient, who_may_look_at_whom]
-FIGURE_FILENAMES = ["02-attention-head-weights.png", "02-ffn-activations.png", "02-layernorm-before-after.png",
-                    "02-block-corrections.png", "02-residual-gradient.png", "02-who-may-look-at-whom.png",
-                    "02-dropout-held-back-loss.png"]
+FIGURE_FILENAMES = ["02-word-pair-tables.png", "02-attention-head-weights.png",
+                    "02-layernorm-before-after.png", "02-block-corrections.png", "02-residual-gradient.png",
+                    "02-who-may-look-at-whom.png", "02-dropout-held-back-loss.png"]
 
 
 def main(out: Path = LESSON / "images", with_dropout_curve: bool = False) -> list[Path]:

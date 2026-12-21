@@ -106,6 +106,19 @@ def main():
     text(728, 723, "Backward: feedback through the", 22, red, strong=True)
     text(728, 756, "classifier, average, and encoder", 22, red, strong=True)
     text(728, 800, "No weights change until an optimizer step.", 18, navy)
+
+    # The loss panel's two numbers come from the same recorded run as every other number
+    probability_fill, loss_fill = image.getpixel((1404, 455)), image.getpixel((1330, 560))
+    draw.rectangle((1360, 476, 1450, 502), fill=probability_fill)
+    gold = values["labels"].index(values["gold_label"])
+    text(1404, 478, f"{values['probabilities'][gold]:.2%}", 17, "#1f4d2c", strong=True, anchor="ma")
+    draw.rectangle((1352, 558, 1458, 596), fill=loss_fill)
+    text(1404, 560, f"{values['first_loss']:.3f}", 32, "#b06b1f", strong=True, anchor="ma")
+    # The generated note garbled two words, so redraw it
+    note_fill = image.getpixel((1440, 940))
+    draw.rectangle((262, 921, 1420, 960), fill=note_fill)
+    text(268, 930, "cross_entropy(raw_scores, labels) handles the softmax-based loss internally. "
+         "Do not pass probabilities into it.", 17, navy)
     image.save(path)
     print("Finished exact numeric and feedback overlays:", path.name)
 

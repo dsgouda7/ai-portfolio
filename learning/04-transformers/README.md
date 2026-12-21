@@ -57,34 +57,45 @@ or in this stage folder; there is no need to change the working directory.
 ### Part 2 — The complete Transformer block
 
 Completes Part 1's attention with output mixing, a shared per-word FFN, normalization,
-and residual paths. A labelled-row check shows why words and heads swap axes before
+and residual paths. A labelled-row check shows where each word's numbers go when words and heads
+swap axes, and a drawn figure shows why that swap comes before
 `Q @ K.transpose(-2, -1)`, then follows V blending back into joined slices.
 The pipeline image uses two sentences of width 8; the code uses one of width 16.
 A shape table connects them. Illustrated head roles and feature meanings are examples,
 not learned findings.
 
-Section 4 follows six visible next-word questions through a plain block loop, reads every
-candidate score, tests how the correct-word penalty responds to one changed score, and
-checks backward feedback without pretending that weights have already been updated.
+Section 4 uses the one block for three jobs. 4.1 (decoder-only) follows six visible next-word questions
+through a plain block loop, reads every candidate score, tests how the correct-word penalty responds to
+one changed score, and checks backward feedback without pretending that weights have already been updated.
+4.2 (encoder-only) follows a news headline through column-wise averaging, raw category scores, softmax
+probabilities, cross-entropy, and feedback to the encoder; it uses original headlines and measured
+untrained outputs, not a classification benchmark, with a MAI diagram. 4.3 (encoder-decoder) shows
+cross-attention in the open: a writer's rows ask a reader's separate note rows, giving a writer-by-source weight table.
+The starting readout ideas come from IBM Skills
+Network's *Applying Transformers for Classification* lab, rewritten around this chapter's example.
 Section 5 explains two starting-weight problems in plain English: twin units that never differ, and
 signals that whisper or shout as layers add up a crowd of inputs. Diagrams carry the intuition;
 the only code is a short `__init__` example showing where Xavier-style initialization is called.
 Section 7 builds text windows and batches by hand;
-Section 8 uses the T5 tokenizer and `DataCollatorForSeq2Seq`, then trains a complete
-encoder-decoder on a public-domain book. It compares dropout settings and uses torchtune's
-RoPE, not a second handwritten implementation. The download helper is [corpus.py](lib/corpus.py).
+Section 8 uses the T5 tokenizer and `DataCollatorForSeq2Seq`, then trains the same small
+encoder-decoder from scratch on 320 original, repeated-pattern animal stories. It holds back
+whole story combinations, uses 224 weight updates, and compares untrained with trained writing
+on the first three held-back blocks. A measured CPU run reached 87.1% next-token accuracy
+and readable phrases, but still missed words and switched animals; this is narrow pattern
+learning, not story understanding. Section 7 keeps the public-domain book for its window-cutting
+walkthrough. Both text sources live in [corpus.py](lib/corpus.py); only the book needs downloading.
+Section 8 also compares dropout settings without assuming dropout wins, and uses torchtune's
+RoPE, not a second handwritten implementation. Only the tokenizer vocabulary is reused, not
+pretrained model weights.
 
-An optional news-headline example and MAI diagram follow encoder features through column-wise
-averaging, raw category scores, softmax probabilities, cross-entropy, and feedback to the encoder.
-It uses original headlines and measured untrained outputs, not a classification benchmark.
-A later check keeps padding out of the average. The starting readout ideas come from IBM Skills
-Network's *Applying Transformers for Classification* lab, rewritten around this chapter's example.
-
-The notebook's code cells hold only learning code: no plotting. Its charts (attention heads, FFN,
+The notebook's code cells hold only learning code: no plotting. Its charts (attention heads,
 LayerNorm, the block's corrections, the residual test, the wiring masks, the dropout curves) are saved
 images in [images/](images/), drawn by [make_part2_figures.py](scripts/make_part2_figures.py) from the
 notebook's own cells, so they always show its real numbers. Rerun it from this folder with
 `python scripts/make_part2_figures.py`; add `--with-dropout-curve` to repeat the dropout training (a few minutes).
+Section 1's closing RoPE subsection (how pairs of query and key numbers turn with place, and why a score keeps only the
+gap) is drawn the same way by [make_rope_figures.py](scripts/make_rope_figures.py), which runs torchtune's own
+`RotaryPositionalEmbeddings` on a 16-number head. Sections 1 to 6 use plain word rows with no position signal.
 [Notebook](02-complete-transformer-block.ipynb) · [Theory notes](notes/02-complete-transformer-block-theory.md)
 
 ### Part 3 — One growing page, the decoder-only model

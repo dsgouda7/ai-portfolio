@@ -79,7 +79,7 @@ Model width must divide evenly by head count. More heads are not automatically b
 For six positions and four heads, the module produces four six-by-six weight tables per
 batch item, then joins and mixes the results back into the original shape. The heatmaps
 come from random initialization; their differences are not evidence of learned head roles.
-This block uses the additive-position inputs from setup, not RoPE, to keep the code focused.
+This block takes plain word rows from setup, with no position signal, to keep the code focused. Section 11 below explains how the later encoder-decoder gets word order from RoPE.
 
 ## 3. The FFN is each token's private workspace
 
@@ -118,7 +118,7 @@ The notebook compares 24 identical transformation layers with and without residu
 
 Layer normalization operates across one token's feature dimensions. It does not mix token positions.
 
-The notebook shifts one token by `+8` and multiplies another by `5`. Before LayerNorm their scales disagree; afterward every token has feature mean near zero and standard deviation near one. LayerNorm conditions the next computation. It does not create context.
+The figure shifts one token by `+8` and multiplies another by `5`. Before LayerNorm their scales disagree; afterward every token has feature mean near zero and standard deviation near one. LayerNorm conditions the next computation. It does not create context.
 
 In a pre-normalized block, normalization happens before attention and before the FFN. Each sublayer receives a controlled input scale, while the residual stream itself remains the main information path.
 
@@ -136,7 +136,7 @@ Normalization stabilizes the computation. It does not create context, knowledge,
 One block performs one round of communication and private processing. Stacking blocks repeats the same contract:
 
 ```text
-positioned embeddings
+word embeddings
 -> block 1
 -> block 2
 -> ...
@@ -187,8 +187,8 @@ Business, Science, World. Softmax turns them into category probabilities.
 Cross-entropy then reads the probability assigned to the **known** category,
 not whichever category currently scores highest, and gives one penalty.
 
-The notebook's untrained model prefers Science at 35.06%, but the correct Sports
-label receives 25.41%, giving a loss of 1.370. These are measured mechanics,
+The notebook's untrained model prefers Science at 37.60%, but the correct Sports
+label receives 24.26%, giving a loss of 1.416. These are measured mechanics,
 not evidence of a trained news classifier. PyTorch's cross-entropy takes the
 raw scores and performs the softmax-based loss calculation internally; do not
 feed it the displayed probabilities.
@@ -198,6 +198,17 @@ into the encoder and word table. No detach breaks this path. Backward computes
 feedback, while an optimizer step must actually change the weights.
 The average also loses separately addressable word rows, so it is not a
 replacement for the source memory our writer needs.
+
+### Read a source, then write a target
+
+An encoder-decoder uses both ideas. The encoder reads the source with no mask and keeps
+one note row per source word; it is not averaged, because the writer needs the detail.
+The decoder writes like the decoder-only model, with one added sub-layer, cross-attention:
+queries come from the words being written, and keys and values come from the encoder's notes.
+The score table is `(writer words, source words)`, a rectangle whenever the two lengths differ (the notebook's toy has three of each, so it is square),
+and each row of weights adds to 1. After the blend, the decoder's feed-forward network, scoring
+head and next-word loss work as in the decoder-only case, now on the target.
+The notebook's 4.3 builds this table in the open with one head; Section 8 builds the real decoder layer.
 
 ## 8. One loss trains the complete path
 
@@ -221,14 +232,28 @@ The notebook verifies non-zero gradients at the embedding table, an attention qu
 
 Backpropagation is a training-time credit-assignment process. It is not another layer used during generation. The forward path predicts; the backward path computes how learned parameters should change.
 
+### Make the writing challenge small enough to see learning
+
+A novel has too many rare words and sentence patterns for a quick CPU demonstration.
+Section 8 instead uses 320 original animal stories with deliberately repeated wording:
+"The cat sat on the mat. It saw a red ball near the door." The animal, place, colour
+and toy change. Whole combinations are held back before tokenizing; the wording remains
+shared on purpose. The model still starts from scratch. T5 supplies a vocabulary, not weights.
+
+In a measured run, 224 updates lowered held-back loss from 10.381 to 0.287 and raised
+next-token accuracy from 0% to 87.1%. Scoring supplies the correct earlier target words,
+so the notebook also checks free writing on three held-back beginnings. A continuation
+included "the fox went back to the grass and fell asleep", but missed an opening word;
+another switched animals. These are visible learned phrases, not proof of story understanding.
+
 ## 9. The starting numbers set the first moves
 
 Before training, weights are just a grid of starting numbers. Two things go wrong if they are picked badly.
 
 - **The twin problem (symmetry).** Hidden units with matching incoming and outgoing weights make the same calculation, receive the same feedback, and stay copies. Random starts break the tie. In a recorded 32-unit check, equal starts gave one feedback pattern and random starts gave 32. Different starts permit different learning; they do not guarantee useful specialization. Biases can start at zero once the weights differ.
-- **The whisper-versus-shout problem (scale).** A layer adds up one term per input, like a noisy poll: 4 guesses total about ±2, 100 about ±10, 10,000 about ±100, growing like the square root of the crowd. So weights of size 1 inflate a wide layer's output by about `√width`. Scaling weights by about `1/√width` cancels that; dividing by the full width over-corrects. Too small and the signal and its feedback fade; too big and they grow or saturate. The same crowd math is why attention divides scores by `√d_k`.
+- **The whisper-versus-shout problem (scale).** Think of a chain of amplifiers: a knob slightly too low fades the sound to silence by layer 24, slightly too high ends as static, and training needs the spread to stay about 1 forward and backward. A layer adds up one term per input (`fan_in` of them), like a noisy poll: 4 guesses total about ±2, 100 about ±10, 10,000 about ±100, growing like the square root of the crowd. So weights of size 1 inflate a wide layer's output by about `√width`. Scaling weights by about `1/√width` cancels that; dividing by the full width over-corrects. Too small and the signal and its feedback fade; too big and they grow or saturate. The same crowd math is why attention divides scores by `√d_k`.
 
-Xavier balances `fan_in` and `fan_out`; Kaiming adds a little extra because ReLU-like bends cut about half the signal; PyTorch's default is deliberately cautious. In a recorded 24-layer plain stack (width 64, GELU), a tiny start faded to about `1e-34`, a big one grew to about `1e10`, PyTorch's default faded to about `1e-13`, Xavier to about `1e-7`, and Kaiming stayed nearest 1. This is one run, not a training result.
+Xavier balances `fan_in` and `fan_out` (spread `√(2 / (fan_in + fan_out))`); Kaiming scales up by `√2` (spread `√(2 / fan_in)`) because ReLU-like bends cut about half the signal; PyTorch's default is a deliberately cautious uniform draw within `±1/√fan_in`, built for blocks that normalization and shortcuts keep alive. Zero biases are safe once the weights differ. In a recorded 24-layer plain stack (width 64, GELU), a tiny start faded to about `1e-34`, a big one grew to about `1e10`, PyTorch's default faded to about `1e-13`, Xavier to about `1e-7`, and Kaiming stayed nearest 1. This is one run, not a training result.
 
 Initialization is called once at the end of `__init__`, usually by `self.apply(self._init_weights)`, where the small function sets each `nn.Linear` weight (for example with `nn.init.xavier_uniform_`) and zeros its bias. The notebook's short example checks that the printed spread matches Xavier's prediction and that no two hidden units start identically.
 
@@ -250,11 +275,32 @@ Three places carry it in the notebook's encoder-decoder, all set by one `dropout
 
 Dropout belongs to training only. `model.train()` turns it on and `model.eval()` turns it off, so scoring and writing must call `eval()`. `F.scaled_dot_product_attention` does not know about `eval()`, so the attention code passes `dropout_p` only while the module is training.
 
-In the notebook, with no dropout the held-back loss bottomed out at epoch 10 (about 5.56) and climbed to about 6.41 by epoch 16. With dropout `0.1` it reached about 5.34 and was back to only 5.37 at epoch 16. Dropout did not make learning faster. It made memorizing slower.
+The notebook compares three settings on the repeated-pattern animal stories without
+asserting that dropout must win. At epoch 16, no dropout reached held-back loss 0.350,
+against 0.456 for dropout `0.1` and 0.446 for `0.2`. All three curves were best at
+the last epoch, so this run has not demonstrated overfitting. Here, hiding signals
+mostly slowed learning. This narrow check does not choose a dropout value for natural books.
 
-**Memory line: dropout is a training-only rule, and its payoff is time before overfitting, not speed.**
+**Memory line: dropout makes practice harder; whether that helps held-back writing is a question to measure.**
 
-## 11. Model families reuse the block differently
+## 11. RoPE tells places apart by turning
+
+A dot product sees what two vectors say, not where their words sat. Sections 1 to 6 of the notebook hand the toy blocks plain word rows and accept that; the encoder-decoder in Section 8 gets order from RoPE, which is torchtune's ready-made `RotaryPositionalEmbeddings`.
+
+Cut a head's query or key into pairs of numbers. Each pair is an arrow on a flat page, and RoPE turns it by an angle that grows with the token's place. Pair `i` of a head of width `W` turns `10000 ** (-2i / W)` radians per token: a head of 16 has eight pairs, from about 1 radian per token down to about 0.0003, like second, minute and hour hands.
+
+Two facts make this useful:
+
+- **Turning keeps length.** Only direction changes, so a word's content is not stretched.
+- **A score depends on the gap.** Query and key are each turned by their own place's angle, so the angle between them changes by the difference of the places. Gap 0 gives back the unturned score, and every pair of places with the same gap gets the same position effect.
+
+Only queries and keys are turned; values are not. In cross-attention, source and target each count from 0, so the "gap" is not a real distance there.
+
+[make_rope_figures.py](../scripts/make_rope_figures.py) runs the real torchtune part on a 16-number head and draws both facts: how a fast and a slow pair turn, and a six-place score grid whose diagonals each hold one number. It also asserts the facts each time it draws. The demo repeats one query and one key at every place so that place is the only change; it is not a trained model.
+
+**Memory line: RoPE does not add a place label to a word. It turns query and key, so that scores carry the gap.**
+
+## 12. Model families reuse the block differently
 
 | Family | What it does | Attention rule | Why it fits |
 |---|---|---|---|
@@ -266,17 +312,12 @@ The block components are shared. Masks and the source/target boundary change how
 
 ### Blank slots must not count as words
 
-Padding makes a batch rectangular, not longer in meaning. Averaging six real rows and
-three zero rows divides by nine, shrinking the summary to two-thirds of its original value.
-The notebook recovers the original summary by selecting only real rows before averaging.
-Changing the padded numbers to `100` still leaves that summary unchanged.
+Padding makes a batch rectangular, not longer in meaning. Attention must ignore padded keys,
+word-prediction loss must skip padded answers, and any average over words must exclude padded rows:
+six real rows plus three zero rows divide by nine, shrinking the summary to two-thirds. Ignore padding by
+the mask, not by testing for zeros, since padded rows do not stay zero after learned layers.
 
-This is a pooling check with padding added after the block, not an attention-masking test.
-Attention must separately ignore padded keys, word-prediction loss must skip padded answers,
-and a sentence summary must exclude padded rows. An all-padding sentence has no summary;
-the helper reports an error rather than silently inventing one.
-
-## 12. Practical failure modes
+## 13. Practical failure modes
 
 - **Confusing sentences with positions:** keep batch items separate when rearranging word and head axes.
 - **Averaging padding into a sentence summary:** select real token rows, even if padding happens to be zero.

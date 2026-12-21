@@ -713,6 +713,22 @@ class ShortTransformerTests(unittest.TestCase):
         self.assertEqual(batch["decoder_input_ids"].tolist(), [pair[1][:-1] for pair in built])
         self.assertEqual(tuple(next(iter(state["loader"]))["input_ids"].shape), (min(32, len(state["train_examples"])), 32))
 
+    def test_writing_demo_holds_back_whole_unique_stories_before_tokenizing(self):
+        self.need_data()
+        state, _ = self.run_ready_made_cells("short-data")
+        train, held_back = state["train_stories"], state["val_stories"]
+        self.assertTrue(train)
+        self.assertTrue(held_back)
+        self.assertEqual(len(train), len(set(train)))
+        self.assertEqual(len(held_back), len(set(held_back)))
+        self.assertTrue(set(train).isdisjoint(held_back))
+        self.assertEqual(set(train + held_back), set(corpus.make_animal_stories()))
+        for stories, token_ids in [(train, state["train_ids"]), (held_back, state["val_ids"])]:
+            expected = state["tokenizer"](
+                " ".join(stories), add_special_tokens=False, verbose=False
+            )["input_ids"]
+            self.assertEqual(token_ids, expected)
+
     def test_collator_padding_is_hidden_from_the_model_and_the_loss(self):
         self.need_data()
         state, _ = self.run_ready_made_cells("short-data", "short-block", "short-ffn", "short-encoder-layer", "short-decoder-layer", "short-model", "short-run")
@@ -831,16 +847,19 @@ class ShortTransformerTests(unittest.TestCase):
 class AttentionLayoutTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        path = Path(__file__).resolve().parents[1] / "02-complete-transformer-block.ipynb"
-        notebook = json.loads(path.read_text(encoding="utf-8"))
+        lesson = Path(__file__).resolve().parents[1]
+        notebook = json.loads((lesson / "02-complete-transformer-block.ipynb").read_text(encoding="utf-8"))
         cls.cells = {cell["id"]: "".join(cell["source"]) for cell in notebook["cells"]}
+        spec = importlib.util.spec_from_file_location("make_part2_figures", lesson / "scripts" / "make_part2_figures.py")
+        cls.figures = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.figures)
 
     def run_layout(self, heads):
         state = {"torch": torch, "math": math, "D_MODEL": 16, "NUM_HEADS": heads,
                  "TOKENS": ["the", "cat", "sat", "on", "the", "mat"]}
         with redirect_stdout(io.StringIO()):
-            for name in ["layout-labelled-rows-compute", "layout-attention-dot-compute"]:
-                exec(self.cells[name], state)
+            exec(self.cells["layout-labelled-rows-compute"], state)
+        state.update({f"layout_{name}": value for name, value in self.figures.score_word_pairs(state).items()})
         return state
 
     def test_word_pair_tables_match_independent_feature_by_feature_scores(self):
@@ -935,7 +954,7 @@ class ClassificationReadoutTests(unittest.TestCase):
                 exec(cells[name], cls.state)
             cls.state["headline_rows"].retain_grad()
             cls.state["headline_summary"].retain_grad()
-            for name in ["headline-feedback-compute", "masked-pooling-compute"]:
+            for name in ["headline-feedback-compute"]:
                 exec(cells[name], cls.state)
         cls.random_after = torch.get_rng_state().clone()
 
@@ -981,25 +1000,6 @@ class ClassificationReadoutTests(unittest.TestCase):
             torch.testing.assert_close(torch.tensor(values[field]), measured)
         self.assertAlmostEqual(values["first_loss"], state["headline_losses"][0].item(), places=5)
         self.assertAlmostEqual(values["first_feature_mean"], state["headline_summary"][0, 0].item(), places=5)
-
-    def test_pooling_ignores_padding_separately_for_each_sentence(self):
-        rows = torch.tensor([[[2., 4.], [4., 8.], [100., 200.]],
-                             [[9., 12.], [300., 400.], [500., 600.]]])
-        keep = torch.tensor([[True, True, False], [True, False, False]])
-
-        summary = self.state["mean_real_tokens"](rows, keep)
-
-        torch.testing.assert_close(summary, torch.tensor([[3., 6.], [9., 12.]]))
-
-    def test_pooling_reports_a_sentence_with_no_real_tokens(self):
-        with self.assertRaisesRegex(ValueError, "at least one real token"):
-            self.state["mean_real_tokens"](torch.ones(1, 2, 3), torch.zeros(1, 2, dtype=torch.bool))
-
-    def test_pooling_requires_a_matching_boolean_mask(self):
-        for mask in [torch.ones(1, 3, dtype=torch.bool), torch.ones(1, 2)]:
-            with self.subTest(mask_shape=tuple(mask.shape), mask_dtype=mask.dtype):
-                with self.assertRaises(ValueError):
-                    self.state["mean_real_tokens"](torch.ones(1, 2, 3), mask)
 
 
 class InitializationExampleTests(unittest.TestCase):
@@ -1062,6 +1062,73 @@ class PartTwoFigureScriptTests(unittest.TestCase):
             with self.subTest(figure=name):
                 self.assertIn(f"images/{name})", markdown)
                 self.assertTrue((self.lesson / "images" / name).is_file())
+
+    def test_dropout_chart_does_not_clip_losses_from_the_easier_corpus(self):
+        state = {"CURVE_EPOCHS": 3, "curves": {0.0: [8.0, 2.0, 0.3], 0.1: [8.1, 2.4, 0.5]}}
+        with patch.object(self.figures, "save") as save:
+            self.figures.dropout_held_back_loss(state, self.lesson / "images")
+        figure = save.call_args.args[0]
+        self.addCleanup(plt.close, figure)
+        low, high = figure.axes[0].get_ylim()
+        self.assertLess(low, 0.3)
+        self.assertGreater(high, 8.1)
+
+
+class EncoderDecoderCrossAttentionTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        path = Path(__file__).resolve().parents[1] / "02-complete-transformer-block.ipynb"
+        notebook = json.loads(path.read_text(encoding="utf-8"))
+        cells = {cell["id"]: "".join(cell["source"]) for cell in notebook["cells"]}
+        cls.state = {"__vsc_ipynb_file__": str(path)}
+        with redirect_stdout(io.StringIO()):
+            for name in ["fecd2672", "0850d7a5", "b38fafc9", "f81edb6b", "encdec-compute"]:
+                exec(cells[name], cls.state)
+
+    def test_writer_rows_ask_every_source_note_in_one_weight_row_each(self):
+        weights = self.state["cross_weights"].detach()
+        self.assertEqual(tuple(weights.shape), (1, 3, 3))
+        torch.testing.assert_close(weights.sum(dim=-1), torch.ones(1, 3))
+
+    def test_cross_attention_keeps_every_source_row_and_matches_a_hand_blend(self):
+        state = self.state
+        self.assertEqual(tuple(state["notes"].shape), (1, 3, 16))
+        expected = state["cross_weights"][0, 1] @ state["deliver"](state["notes"])[0]
+        torch.testing.assert_close(state["source_clues"][0, 1], expected)
+
+
+class RopeFigureScriptTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.lesson = Path(__file__).resolve().parents[1]
+        spec = importlib.util.spec_from_file_location(
+            "make_rope_figures", cls.lesson / "scripts" / "make_rope_figures.py")
+        cls.rope = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.rope)
+        cls.notebook = json.loads((cls.lesson / "02-complete-transformer-block.ipynb").read_text(encoding="utf-8"))
+
+    def test_torchtune_rope_keeps_length_and_turns_scores_by_the_gap_only(self):
+        self.rope.check_what_the_figures_claim()
+
+    def test_figures_draw(self):
+        with tempfile.TemporaryDirectory() as folder:
+            written = self.rope.main(Path(folder))
+            self.assertEqual([path.name for path in written], self.rope.FIGURE_FILENAMES)
+            for path in written:
+                self.assertGreater(path.stat().st_size, 10_000)
+
+    def test_every_rope_figure_is_committed_and_shown_in_the_notebook(self):
+        markdown = "\n".join("".join(cell["source"]) for cell in self.notebook["cells"]
+                             if cell["cell_type"] == "markdown")
+        for name in self.rope.FIGURE_FILENAMES:
+            with self.subTest(figure=name):
+                self.assertIn(f"images/{name})", markdown)
+                self.assertTrue((self.lesson / "images" / name).is_file())
+
+    def test_sections_one_to_six_use_plain_word_rows(self):
+        setup = next("".join(cell["source"]) for cell in self.notebook["cells"] if cell["id"] == "fecd2672")
+        self.assertNotIn("sinusoidal", setup)
+        self.assertIn("x_demo = demo_embedding(TOKEN_IDS)", setup)
 
 
 if __name__ == "__main__":
