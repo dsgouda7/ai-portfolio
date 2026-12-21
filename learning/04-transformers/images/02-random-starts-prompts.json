@@ -1,0 +1,22 @@
+[
+  {
+    "filename": "02-random-starts-break-the-tie-mai.png",
+    "width": 1536,
+    "height": 864,
+    "semantic_anchor": "Identical incoming and outgoing weights keep FFN hidden units as copies under the same feedback; random weight differences break that tie without guaranteeing useful specialization.",
+    "prompt": "Make an exceptionally simple, rich teaching infographic on warm white, with large navy sans-serif text, soft blue and teal panels, subtle depth, and two side-by-side comparisons. The learner needs intuition, not a wiring schematic. Exact title: 'Why give hidden units different starting weights?' Subtitle: 'Small processors inside the FFN, not attention heads'. LEFT heading 'Identical starts'. A single blue rounded rectangle says 'Same input'. Three short arrows lead down to exactly THREE matching rounded recipe cards in a horizontal row, titled 'Unit A', 'Unit B', 'Unit C'. Inside every left card draw the SAME three simple slider positions and the short label 'Same recipe'. Below all three cards, one amber return-arrow band says 'Same calculation, same feedback'. Explicit small note: 'Incoming AND outgoing weights match'. Left conclusion: 'The units stay copies'. RIGHT heading 'Random starts'. A single blue rectangle says 'Same input'. Three short arrows lead down to exactly THREE recipe cards titled 'Unit A', 'Unit B', 'Unit C', colored teal, blue, violet. Their three slider positions are visibly different; each card says 'Different recipe'. Below them an amber return-arrow band says 'Feedback can differ'. Right conclusion: 'Learning can use the units differently'. Cards represent hidden units and recipes represent their connection weights. NO network graph, NO fully connected wiring, NO separate input feature nodes, NO output nodes, NO Feature or Output labels, NO equations, and NO invented semantic roles. Use simple arrows and cards only. Centered below both panels say 'Three representative hidden units shown'. A separated evidence strip says 'Recorded check: 32 hidden units', with '1 feedback pattern' under the left panel and '32 feedback patterns' under the right. Small caveat 'One untrained check, not accuracy'. Final footer: 'Random starts break the tie. Their size is a separate choice.' Use only the requested text. The random side must say CAN, not guarantee useful specialization. Keep everything large, readable, visually inviting, and uncluttered.",
+    "acceptance_criteria": "Two panels each show exactly three representative FFN hidden units, not attention heads. Identical starts explicitly include matching incoming and outgoing weights and matching feedback. Random starts permit different feedback without promising specialization or trained knowledge. The measured strip correctly distinguishes 1 versus 32 distinct feedback patterns for a recorded 32-unit check. Explain that this is untrained, not accuracy. All text is readable, short and correctly spelled. No code or equations.",
+    "prohibited_content": "Robots, copied artwork, logos, watermarks, attention-head labels, assigned learned semantic roles, claims that randomness alone learns skills, promises that random gradients must always differ, thirty-two drawn units, network wiring graphs, input feature nodes, output nodes, invented Feature or Output labels, long paragraphs, Python, formulas, fabricated accuracy percentages, cluttered crossings or illegible text.",
+    "alt_text": "Two comparisons of FFN hidden units: identical incoming and outgoing weights give identical calculations and feedback, leaving the units as copies; random starting weights permit different feedback and different later behavior. Three representative units are shown in each panel. A recorded 32-unit check found one distinct feedback pattern for the equal start and 32 for the random start; neither is an accuracy result.",
+    "recorded_check": {
+      "seed": 23,
+      "model_width": 16,
+      "hidden_units": 32,
+      "equal_weight_and_bias_value": 0.1,
+      "distinct_equal_start_gradient_rows": 1,
+      "distinct_random_start_gradient_rows": 32,
+      "comparison_decimals": 6,
+      "provenance": "Measured from the notebook's original hidden-unit gradient experiment before replacing its visible code with prose and this diagram."
+    }
+  }
+]

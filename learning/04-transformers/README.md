@@ -56,18 +56,35 @@ or in this stage folder; there is no need to change the working directory.
 
 ### Part 2 — The complete Transformer block
 
-Reuses Part 1's multi-head attention, implements its full split-and-combine step, then
-adds private per-word processing and protected learning paths in one reusable block.
-It turns the output into word scores and a loss, names the three ways to wire a stack of blocks
-(encoder-only, decoder-only, encoder-decoder), and builds a small encoder-decoder end to end on a downloaded public-domain book.
-Section 5 asks where the starting weights come from (equal starts, a plain 24-layer stack, real blocks, and the starting loss of the output head).
-Section 7 builds the data steps by hand (`make_pairs`, `Dataset`, `collate_fn`, `DataLoader`) so each one is visible;
-Section 8 swaps in ready-made parts (the Hugging Face T5 tokenizer, one `reshape` into back-to-back blocks, and `DataCollatorForSeq2Seq`
-for padding and the decoder's shifted input) and spends its code on the model. It also configures dropout in three places (word rows, each sub-layer's update, attention weights), switches it with `train()` and `eval()`, and compares three settings. The download helper is [corpus.py](lib/corpus.py).
-Three short detours connect the block to practical code: a ready-made encoder layer keeps sentences separate in a batch; a sentence head averages contextual word rows into one label-score list; and a real-token mask keeps padding out of that average. These are measured shape and masking checks, not a trained text-classification benchmark.
-The detours draw on the encoder-layer, sentence-readout and padding ideas in IBM Skills Network's *Applying Transformers for Classification* lab, rewritten around this chapter's own example.
-The attention-shape diagram keeps the original stacked-card layout, with two separate sentence lanes, sixteen slots per token, and four per head. Eight colors track batch/head slices through attention and glue before `W_O`. Regenerate it with `python scripts/make_score_figures.py --attention-shapes`. Section 8 uses torchtune's RoPE directly; the earlier additive position helper is only a recap, not another RoPE implementation.
-A labelled-row walkthrough beside the first attention implementation shows why words and heads swap axes, checks a word-pair dot product by hand, and follows whole V rows back into joined head slices.
+Completes Part 1's attention with output mixing, a shared per-word FFN, normalization,
+and residual paths. A labelled-row check shows why words and heads swap axes before
+`Q @ K.transpose(-2, -1)`, then follows V blending back into joined slices.
+The pipeline image uses two sentences of width 8; the code uses one of width 16.
+A shape table connects them. Illustrated head roles and feature meanings are examples,
+not learned findings.
+
+Section 4 follows six visible next-word questions through a plain block loop, reads every
+candidate score, tests how the correct-word penalty responds to one changed score, and
+checks backward feedback without pretending that weights have already been updated.
+Section 5 explains two starting-weight problems in plain English: twin units that never differ, and
+signals that whisper or shout as layers add up a crowd of inputs. Diagrams carry the intuition;
+the only code is a short `__init__` example showing where Xavier-style initialization is called.
+Section 7 builds text windows and batches by hand;
+Section 8 uses the T5 tokenizer and `DataCollatorForSeq2Seq`, then trains a complete
+encoder-decoder on a public-domain book. It compares dropout settings and uses torchtune's
+RoPE, not a second handwritten implementation. The download helper is [corpus.py](lib/corpus.py).
+
+An optional news-headline example and MAI diagram follow encoder features through column-wise
+averaging, raw category scores, softmax probabilities, cross-entropy, and feedback to the encoder.
+It uses original headlines and measured untrained outputs, not a classification benchmark.
+A later check keeps padding out of the average. The starting readout ideas come from IBM Skills
+Network's *Applying Transformers for Classification* lab, rewritten around this chapter's example.
+
+The notebook's code cells hold only learning code: no plotting. Its charts (attention heads, FFN,
+LayerNorm, the block's corrections, the residual test, the wiring masks, the dropout curves) are saved
+images in [images/](images/), drawn by [make_part2_figures.py](scripts/make_part2_figures.py) from the
+notebook's own cells, so they always show its real numbers. Rerun it from this folder with
+`python scripts/make_part2_figures.py`; add `--with-dropout-curve` to repeat the dropout training (a few minutes).
 [Notebook](02-complete-transformer-block.ipynb) · [Theory notes](notes/02-complete-transformer-block-theory.md)
 
 ### Part 3 — One growing page, the decoder-only model

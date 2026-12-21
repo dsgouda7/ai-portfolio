@@ -1,0 +1,29 @@
+[
+  {
+    "filename": "02-real-blocks-initialization-mai.png",
+    "width": 1536,
+    "height": 1024,
+    "semantic_anchor": "A continuing residual row and normalized input copies help keep forward values usable, but initialization still changes the size of backward feedback.",
+    "prompt": "Create a beautiful but uncluttered beginner-friendly technical teaching diagram on warm white, with large navy sans-serif text, soft blue and teal panels, simple directional arrows and restrained visual depth. Exact title: 'Why real blocks are more forgiving'. Subtitle: 'A steady forward path does not guarantee equally sized learning feedback'. Upper half has two comparison panels. LEFT heading 'Plain stack: replace the row'. Show a simple line of three gray processing boxes with the captions 'transform', 'replace', 'repeat'. A narrow blue path below says 'Tiny starts can fade'; a broad amber path says 'Large starts can grow'. These are conceptual paths, not measured curves or axes. RIGHT heading 'Transformer block: keep the row'. Show a thick blue information path continuing horizontally, labelled 'Original row keeps moving'. Above it, a small teal workstation reads a COPY of the row and has exactly two short labels: 'Normalize the copy' and 'Make a learned update'. Its proposed update is ADDED to the continuing row, shown by one plus circle and an arrow into it. The original row bypasses the workstation. A note says 'The main row is kept; only the copy is normalized'. One update step is drawn; a small caption says 'Attention and FFN each use this pattern'. Keep the right picture schematic and simple: no neurons, no complete network wiring, no feature grids, no formulas, no Python. Below both panels, put a wide measured-evidence card titled 'Recorded check: 24 untrained Transformer blocks'. Inside it draw a very clean THREE-ROW table with these exact column headers: 'Starting weights', 'Value spread after block 24', 'Feedback reaching the input'. The exact rows are: 'Tiny', '1.073', '0.154'; 'PyTorch default', '1.807', '0.728'; 'Too large', '27.539', '369.857'. Align all numbers clearly under their headers. Use blue accents for the forward-value column and orange for backward feedback. Do not invent extra values, confidence, accuracy, axes or curves. Under this table the key statement in large bold navy is 'Forward values stayed usable; feedback still varied greatly'. A smaller honest qualifier says 'One fixed-loss check before training, not a quality ranking'. Footer: 'Normalization and shortcuts help. Starting weight size still matters.' The diagram must distinguish forward values from backward feedback and must not imply that LayerNorm directly normalizes the entire continuing residual row or that all weight scales are safe. Use only requested labels and exact numeric data, large readable text and generous spacing.",
+    "acceptance_criteria": "Shows the difference between replacing the row and keeping it while adding an update computed from a normalized copy. Explicitly states that attention and FFN each use this pattern, without drawing a full model. The six measured numeric table cells match the prompt exactly. Forward spread and backward feedback are visibly different columns. Concludes that normalization and shortcuts help but initialization still matters. Qualifies all numbers as one untrained fixed-loss check, not training quality or a universal stability guarantee. No implementation code.",
+    "prohibited_content": "Dense neural wiring, many repeated layers, fabricated smooth curves, invented accuracy, percentages, unsupported guarantees, normalizing the entire main residual path, replacing the main row instead of adding, reversed arrows, logos, copyrighted artwork, watermarks, robots, equations, Python, illegible long paragraphs or extra numerical claims.",
+    "alt_text": "A plain stack replaces each row, allowing values to fade or grow. A Transformer keeps the original row and adds a learned update made from a normalized copy. A recorded 24-block check shows tiny, default and large starts with final value spreads 1.073, 1.807 and 27.539, but input-feedback sizes 0.154, 0.728 and 369.857. Usable forward values do not imply equally sized feedback.",
+    "recorded_check": {
+      "seed": 23,
+      "blocks": 24,
+      "model_width": 16,
+      "heads": 4,
+      "ffn_width": 32,
+      "batch_size": 2,
+      "tokens": 6,
+      "loss": "mean squared final residual values, not a language-model quality objective",
+      "display_decimals": 3,
+      "examples": [
+        {"start": "Tiny", "weight_std": 0.01, "block_24_value_spread": 1.073, "input_gradient_norm": 0.154},
+        {"start": "PyTorch default", "block_24_value_spread": 1.807, "input_gradient_norm": 0.728},
+        {"start": "Too large", "weight_std": 0.5, "block_24_value_spread": 27.539, "input_gradient_norm": 369.857}
+      ],
+      "provenance": "Rerun from the notebook's original block_stack_check experiment immediately before removing its visible implementation."
+    }
+  }
+]

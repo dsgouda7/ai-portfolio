@@ -459,7 +459,6 @@ class ScoreFigureTests(unittest.TestCase):
                 self.assertIn(f"images/{path.name})", self.markdown)
 
     def test_shape_figure_names_the_shapes_the_attention_operations_produce(self):
-        lesson = Path(__file__).resolve().parents[1]
         rows = torch.zeros(2, 6, 16)
         cut = rows.view(2, 6, 4, 4).transpose(1, 2)
         scores = cut @ cut.transpose(-2, -1)
@@ -472,11 +471,20 @@ class ScoreFigureTests(unittest.TestCase):
         plt.close(save.call_args.args[0].figure)
         for shape in shapes:
             self.assertIn(str(shape), labels)
-        block = json.loads((lesson / "02-complete-transformer-block.ipynb")
-                           .read_text(encoding="utf-8"))
-        text = "\n".join("".join(cell["source"]) for cell in block["cells"])
-        self.assertIn("images/02-attention-shapes-mai.png)", text)
-        self.assertTrue((lesson / "images" / "02-attention-shapes-mai.png").exists())
+
+    def test_current_block_images_resolve_in_main_and_focused_lessons(self):
+        lesson = Path(__file__).resolve().parents[1]
+        for path in [lesson / "02-complete-transformer-block.ipynb",
+                     lesson / "focused" / "02-transformer-block-focused.ipynb"]:
+            notebook = json.loads(path.read_text(encoding="utf-8"))
+            text = "\n".join("".join(cell["source"]) for cell in notebook["cells"]
+                             if cell["cell_type"] == "markdown")
+            links = re.findall(r"!\[[^\n]*\]\(([^)]+)\)", text)
+            self.assertTrue(links, path.name)
+            for link in links:
+                with self.subTest(notebook=path.name, image=link):
+                    self.assertNotIn("\\", link)
+                    self.assertTrue((path.parent / Path(*link.split("/"))).is_file(), link)
 
     def test_shape_diagram_draws_exact_feature_and_score_grid_counts(self):
         grids = {}
@@ -870,27 +878,109 @@ class AttentionLayoutTests(unittest.TestCase):
                         )
 
 
+class PredictionWalkthroughTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        path = Path(__file__).resolve().parents[1] / "02-complete-transformer-block.ipynb"
+        notebook = json.loads(path.read_text(encoding="utf-8"))
+        cls.cells = {cell["id"]: "".join(cell["source"]) for cell in notebook["cells"]}
+        cls.state = {"__vsc_ipynb_file__": str(path)}
+        with redirect_stdout(io.StringIO()), patch.object(plt, "show", side_effect=lambda: plt.close(plt.gcf())):
+            for name in [
+                "fecd2672", "0850d7a5", "b38fafc9", "f81edb6b",
+                "prediction-questions-compute", "451f210b", "prediction-scores-compute",
+                "prediction-loss-compute", "prediction-feedback-compute",
+            ]:
+                exec(cls.cells[name], cls.state)
+
+    def test_loss_grades_the_actual_next_words_and_the_control_changes_only_one_question(self):
+        state = self.state
+        scores = state["word_scores"].detach()
+        answers = torch.tensor([state["VOCAB"][word] for word in state["TOKENS"]])
+        correct_probabilities = torch.softmax(scores, dim=-1)[torch.arange(len(answers)), answers]
+        torch.testing.assert_close(state["per_question_loss"].detach(), -correct_probabilities.log())
+        torch.testing.assert_close(state["loss"].detach(), -correct_probabilities.log().mean())
+        torch.testing.assert_close(state["improved_losses"][:-1], state["per_question_loss"].detach()[:-1])
+        self.assertLess(state["improved_losses"][-1].item(), state["per_question_loss"][-1].item())
+        torch.testing.assert_close(state["prediction_head"].weight.detach(), state["head_before_feedback"])
+
+    def test_forward_walkthrough_cannot_read_a_later_input_word(self):
+        changed = dict(self.state)
+        changed["input_ids"] = self.state["input_ids"].clone()
+        changed["input_ids"][0, -1] = self.state["VOCAB"]["mat"]
+        with redirect_stdout(io.StringIO()):
+            exec(self.cells["451f210b"], changed)
+        original_scores = self.state["word_scores"].detach()
+        changed_scores = changed["word_scores"].detach()
+        torch.testing.assert_close(original_scores[:-1], changed_scores[:-1])
+        self.assertFalse(torch.allclose(original_scores[-1], changed_scores[-1]))
+
+
 class ClassificationReadoutTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         path = Path(__file__).resolve().parents[1] / "02-complete-transformer-block.ipynb"
         notebook = json.loads(path.read_text(encoding="utf-8"))
         cells = {cell["id"]: "".join(cell["source"]) for cell in notebook["cells"]}
-        inputs = torch.arange(96, dtype=torch.float32).reshape(1, 6, 16) / 16
-        cls.state = {
-            "torch": torch, "nn": torch.nn, "F": torch.nn.functional, "SEED": 23,
-            "D_MODEL": 16, "NUM_HEADS": 4, "D_FF": 32,
-            "TOKENS": ["the", "cat", "sat", "on", "the", "mat"],
-            "x_demo": inputs, "block_output": inputs + 0.5,
-        }
+        cls.state = {"__vsc_ipynb_file__": str(path)}
+        with redirect_stdout(io.StringIO()), patch.object(plt, "show", side_effect=lambda: plt.close(plt.gcf())):
+            for name in ["fecd2672", "0850d7a5", "b38fafc9", "f81edb6b"]:
+                exec(cells[name], cls.state)
         cls.random_before = torch.get_rng_state().clone()
         with redirect_stdout(io.StringIO()):
-            for name in ["ready-made-block-compute", "classification-readout-compute", "masked-pooling-compute"]:
+            for name in [
+                "headline-examples-compute", "classification-readout-compute",
+                "headline-scores-compute", "headline-loss-compute",
+            ]:
+                exec(cells[name], cls.state)
+            cls.state["headline_rows"].retain_grad()
+            cls.state["headline_summary"].retain_grad()
+            for name in ["headline-feedback-compute", "masked-pooling-compute"]:
                 exec(cells[name], cls.state)
         cls.random_after = torch.get_rng_state().clone()
 
     def test_readout_detours_do_not_change_later_random_initialization(self):
         self.assertTrue(torch.equal(self.random_before, self.random_after))
+
+    def test_headline_loss_matches_the_correct_category_probability(self):
+        state = self.state
+        scores = state["headline_scores"].detach()
+        targets = torch.tensor([state["category_names"].index(label) for _, label in state["headline_examples"]])
+        probabilities = torch.softmax(scores, dim=-1)
+        expected = -probabilities[torch.arange(len(targets)), targets].log()
+        torch.testing.assert_close(state["headline_probabilities"].detach(), probabilities)
+        torch.testing.assert_close(state["headline_losses"].detach(), expected)
+        torch.testing.assert_close(state["headline_loss"].detach(), expected.mean())
+
+    def test_pooling_feedback_reaches_every_encoder_row_and_trainable_part(self):
+        state = self.state
+        rows, summary = state["headline_rows"], state["headline_summary"]
+        self.assertIsNotNone(rows.grad)
+        self.assertIsNotNone(summary.grad)
+        expected = summary.grad.unsqueeze(1).expand_as(rows) / rows.shape[1]
+        torch.testing.assert_close(rows.grad, expected)
+        for parameter in state["headline_parameters"].values():
+            self.assertIsNotNone(parameter.grad)
+            self.assertGreater(parameter.grad.norm().item(), 0)
+        torch.testing.assert_close(state["headline_classifier"].weight.detach(), state["headline_head_before"])
+
+    def test_illustration_values_match_the_default_untrained_headline_example(self):
+        lesson = Path(__file__).resolve().parents[1]
+        entry, = json.loads((lesson / "images" / "02-headline-classification-prompts.json")
+                            .read_text(encoding="utf-8"))
+        values = entry["measured_example"]
+        state = self.state
+        self.assertEqual(values["headline"], state["headline_examples"][0][0])
+        self.assertEqual(values["labels"], state["category_names"])
+        self.assertTrue((lesson / "images" / entry["filename"]).is_file())
+        for field, measured in [
+            ("raw_scores", state["headline_scores"][0].detach()),
+            ("probabilities", state["headline_probabilities"][0].detach()),
+            ("first_feature_values", state["headline_rows"][0, :, 0].detach()),
+        ]:
+            torch.testing.assert_close(torch.tensor(values[field]), measured)
+        self.assertAlmostEqual(values["first_loss"], state["headline_losses"][0].item(), places=5)
+        self.assertAlmostEqual(values["first_feature_mean"], state["headline_summary"][0, 0].item(), places=5)
 
     def test_pooling_ignores_padding_separately_for_each_sentence(self):
         rows = torch.tensor([[[2., 4.], [4., 8.], [100., 200.]],
@@ -910,6 +1000,68 @@ class ClassificationReadoutTests(unittest.TestCase):
             with self.subTest(mask_shape=tuple(mask.shape), mask_dtype=mask.dtype):
                 with self.assertRaises(ValueError):
                     self.state["mean_real_tokens"](torch.ones(1, 2, 3), mask)
+
+
+class InitializationExampleTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        path = Path(__file__).resolve().parents[1] / "02-complete-transformer-block.ipynb"
+        notebook = json.loads(path.read_text(encoding="utf-8"))
+        cells = {cell["id"]: "".join(cell["source"]) for cell in notebook["cells"]}
+        cls.state = {"__vsc_ipynb_file__": str(path)}
+        with redirect_stdout(io.StringIO()):
+            exec(cells["fecd2672"], cls.state)
+            cls.random_before = torch.get_rng_state().clone()
+            exec(cells["init-where-code"], cls.state)
+            cls.random_after = torch.get_rng_state().clone()
+
+    def test_example_leaves_later_random_numbers_unchanged(self):
+        self.assertTrue(torch.equal(self.random_before, self.random_after))
+
+    def test_every_linear_layer_gets_xavier_spread_and_zero_biases(self):
+        ffn = self.state["start_ffn"]
+        for layer in (ffn.expand, ffn.project):
+            fan_out, fan_in = layer.weight.shape
+            expected = (2 / (fan_in + fan_out)) ** 0.5
+            self.assertAlmostEqual(layer.weight.std().item() / expected, 1.0, delta=0.08)
+            self.assertTrue(bool((layer.bias == 0).all()))
+
+    def test_no_two_hidden_units_start_as_twins(self):
+        weights = self.state["start_ffn"].expand.weight
+        self.assertEqual(torch.unique(weights, dim=0).shape[0], weights.shape[0])
+
+
+class PartTwoFigureScriptTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.lesson = Path(__file__).resolve().parents[1]
+        spec = importlib.util.spec_from_file_location(
+            "make_part2_figures", cls.lesson / "scripts" / "make_part2_figures.py")
+        cls.figures = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.figures)
+        cls.notebook = json.loads((cls.lesson / "02-complete-transformer-block.ipynb").read_text(encoding="utf-8"))
+
+    def test_notebook_code_cells_only_contain_learning_code(self):
+        drawing = re.compile(r"\bplt\.|\bsns\.|matplotlib|seaborn|FuncAnimation|\.imshow\(|\.heatmap\(")
+        for cell in self.notebook["cells"]:
+            if cell["cell_type"] == "code":
+                with self.subTest(cell=cell["id"]):
+                    self.assertIsNone(drawing.search("".join(cell["source"])))
+
+    def test_quick_figures_are_drawn_from_the_notebooks_own_cells(self):
+        with tempfile.TemporaryDirectory() as folder:
+            written = self.figures.main(Path(folder))
+            self.assertEqual([path.name for path in written], self.figures.FIGURE_FILENAMES[:-1])
+            for path in written:
+                self.assertGreater(path.stat().st_size, 10_000)
+
+    def test_every_figure_is_committed_and_shown_in_the_notebook(self):
+        markdown = "\n".join("".join(cell["source"]) for cell in self.notebook["cells"]
+                             if cell["cell_type"] == "markdown")
+        for name in self.figures.FIGURE_FILENAMES:
+            with self.subTest(figure=name):
+                self.assertIn(f"images/{name})", markdown)
+                self.assertTrue((self.lesson / "images" / name).is_file())
 
 
 if __name__ == "__main__":

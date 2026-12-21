@@ -147,19 +147,13 @@ A later layer can operate on relationships discovered by earlier layers. Sequenc
 
 The final vectors are not tokens or probabilities. They are contextual feature representations waiting for a task-specific output head.
 
-### A ready-made block keeps the same boundary
-
-PyTorch's ready-made encoder layer packages the same attention, private processor,
-normalization and residual additions. It is not another attention step after our block.
-We give it already positioned rows and choose pre-normalization to match our ordering.
-
-The batch axis is a wall between sentences: words inside one sentence may exchange clues,
-but separate sentences may not. In the notebook, the first sentence gives the same output,
-up to rounding, whether it runs alone or beside a numerically changed second input.
-The explicit batch-first layout tells the ready-made layer where that wall belongs.
-Matching shape and ordering does not mean independently initialized blocks give identical numbers.
-
 ## 7. The vocabulary head produces logits
+
+After "the cat sat on the", the last row has sixteen features, not a word.
+Its largest feature is not a vocabulary ID. A learned scoring layer reads all
+sixteen numbers and produces one score for each of our eight vocabulary pieces.
+The same head reads every position's row; it does not select an input position
+the way attention does.
 
 For language modeling, a vocabulary head maps every final token vector to one score per vocabulary item:
 
@@ -180,24 +174,39 @@ target:  the   cat sat on  the mat
 
 A causal mask prevents each input position from reading later answer tokens while all positions are scored in parallel.
 
-### One sentence can ask for one answer
+### One headline can ask for one category
 
-For "the cat sat on the mat", writing asks for a next-word score list at each position.
-Classification might ask only whether the whole sentence is about a cat.
-The block still returns one contextual row per word; the output head changes.
+"Local team wins the final match" has one known category: Sports. The encoder
+still returns six word rows of sixteen features, not a Sports score.
+Average each feature column across the words to make one sixteen-number summary.
+We average encoded features, not word IDs or category scores. This is a simple
+summary choice, not something one-label prediction mathematically requires.
 
-The simplest sentence head averages the word rows, keeping one average for each feature.
-Six rows of sixteen numbers become one row of sixteen, then a small learned head makes
-two label scores. Averaging the features instead would leave one number per word:
-the wrong summary for this job.
+A learned classifier reads the summary and produces four raw scores: Sports,
+Business, Science, World. Softmax turns them into category probabilities.
+Cross-entropy then reads the probability assigned to the **known** category,
+not whichever category currently scores highest, and gives one penalty.
 
-Those scores are untrained logits, not evidence of cat recognition. The notebook measures
-the readout's shape, not its accuracy. Averaging also loses the individual rows; it is not
-a replacement for the detailed source memory our writer needs.
+The notebook's untrained model prefers Science at 35.06%, but the correct Sports
+label receives 25.41%, giving a loss of 1.370. These are measured mechanics,
+not evidence of a trained news classifier. PyTorch's cross-entropy takes the
+raw scores and performs the softmax-based loss calculation internally; do not
+feed it the displayed probabilities.
+
+The category loss sends feedback through the classifier and the column averages
+into the encoder and word table. No detach breaks this path. Backward computes
+feedback, while an optimizer step must actually change the weights.
+The average also loses separately addressable word rows, so it is not a
+replacement for the source memory our writer needs.
 
 ## 8. One loss trains the complete path
 
 Cross-entropy loss becomes large when the model assigns little probability to the actual next token. Backpropagation follows every operation that contributed to those logits:
+
+The notebook grades each of the six next-word questions separately, then averages
+their penalties. Raising only `mat`'s score for the last question lowers that
+question's penalty and leaves the other five unchanged. This is a hand-made control,
+not training: it shows what the loss rewards before an optimizer changes anything.
 
 ```text
 loss
@@ -208,20 +217,26 @@ loss
 -> token embeddings
 ```
 
-The notebook verifies non-zero gradients at the embedding table, an attention query projection, an FFN expansion, and the output head after one backward pass.
+The notebook verifies non-zero gradients at the embedding table, an attention query projection, an FFN expansion, and the output head after one backward pass. It also checks that the head's weights are unchanged: backward records feedback; an optimizer step must apply it.
 
 Backpropagation is a training-time credit-assignment process. It is not another layer used during generation. The forward path predicts; the backward path computes how learned parameters should change.
 
 ## 9. The starting numbers set the first moves
 
-Every weight starts as a random number, and training nudges it. Two choices hide in "random".
+Before training, weights are just a grid of starting numbers. Two things go wrong if they are picked badly.
 
-- **Random, not equal.** If every weight in the FFN starts at the same value, all 32 hidden units get the same gradient and stay copies of each other. In the notebook, one start gave 1 distinct gradient row out of 32, and a random start gave 32.
-- **The size.** A layer scales the spread of its numbers by about `w × √width`. Below 1 the numbers fade layer by layer, and above 1 they blow up. Xavier aims at a factor of 1 for bends that keep the signal, and Kaiming adds a little extra because ReLU and GELU cut about half of it. In 24 plain layers, a tiny start faded to about `1e-34`, a big one grew to about `1e10`, PyTorch's default faded to about `1e-13`, and Kaiming stayed nearest 1.
+- **The twin problem (symmetry).** Hidden units with matching incoming and outgoing weights make the same calculation, receive the same feedback, and stay copies. Random starts break the tie. In a recorded 32-unit check, equal starts gave one feedback pattern and random starts gave 32. Different starts permit different learning; they do not guarantee useful specialization. Biases can start at zero once the weights differ.
+- **The whisper-versus-shout problem (scale).** A layer adds up one term per input, like a noisy poll: 4 guesses total about ±2, 100 about ±10, 10,000 about ±100, growing like the square root of the crowd. So weights of size 1 inflate a wide layer's output by about `√width`. Scaling weights by about `1/√width` cancels that; dividing by the full width over-corrects. Too small and the signal and its feedback fade; too big and they grow or saturate. The same crowd math is why attention divides scores by `√d_k`.
 
-Real blocks are more forgiving. LayerNorm and residual paths kept the stream between about 1 and 30 for every start, though the learning signal at the input still ranged from about 0.15 to 370. One size still matters directly: the output head. An untrained model should start at chance, `ln(vocabulary size)`. PyTorch's default head starts about 0.13 to 0.17 above it, a head with tiny weights starts on it, and a head with spread-1 weights starts far above it.
+Xavier balances `fan_in` and `fan_out`; Kaiming adds a little extra because ReLU-like bends cut about half the signal; PyTorch's default is deliberately cautious. In a recorded 24-layer plain stack (width 64, GELU), a tiny start faded to about `1e-34`, a big one grew to about `1e10`, PyTorch's default faded to about `1e-13`, Xavier to about `1e-7`, and Kaiming stayed nearest 1. This is one run, not a training result.
 
-**Memory line: random breaks the tie, size sets the first moves, and normalization forgives a lot but not the output head.**
+Initialization is called once at the end of `__init__`, usually by `self.apply(self._init_weights)`, where the small function sets each `nn.Linear` weight (for example with `nn.init.xavier_uniform_`) and zeros its bias. The notebook's short example checks that the printed spread matches Xavier's prediction and that no two hidden units start identically.
+
+Guardrails make the start less fragile: normalization, residual shortcuts, depth-scaled output projections for very deep stacks (named, not built), careful head and embedding scaling, and warmup. In the recorded 24-block check, forward values stayed usable, but input feedback ranged from about 0.15 to 370, so guardrails forgive a lot, not everything. One size still matters directly: the output head. An untrained model should start at chance, `ln(vocabulary size)`. PyTorch's default head starts about 0.13 to 0.17 above it, a head with tiny weights starts on it, and a head with spread-1 weights starts far above it.
+
+When a run will not learn or hits `NaN` on step one, check activation spread and gradient size per layer on one batch before touching optimizer settings.
+
+**Memory line: different starts break the twins, width-aware sizes keep the signal from whispering or shouting, and normalization forgives a lot but not the output head.**
 
 ## 10. Dropout makes practice harder on purpose
 
@@ -263,7 +278,7 @@ the helper reports an error rather than silently inventing one.
 
 ## 12. Practical failure modes
 
-- **Confusing sentences with positions:** explicitly match the ready-made layer's batch layout to the input.
+- **Confusing sentences with positions:** keep batch items separate when rearranging word and head axes.
 - **Averaging padding into a sentence summary:** select real token rows, even if padding happens to be zero.
 - **Leaving dropout on while scoring or writing:** the model flips coins and gives different answers to the same input. Call `model.eval()`.
 - **Forgetting that `scaled_dot_product_attention` ignores `eval()`:** pass `dropout_p` only when training.
