@@ -118,6 +118,12 @@ Two details make the cache correct, not just fast:
 - Rotate the new word's query and key by its **real position**, not by position 0.
 - Saved keys are already rotated. Append them as they are.
 
+The attention rectangle changes from `T` query rows by `T` key columns to one new
+query row by `past + 1` key columns. That new row belongs to real position `past`,
+so it may read every saved key and itself. Build visibility from real positions,
+not a local one-row triangle that could hide the wrong columns. The causal rule
+stays the same; only old queries stop needing another computation.
+
 In the notebook, cached and full-page scores agreed to rounding error, and writing 10 tokens after a 3-token prompt processed 12 positions instead of 75. With 4 key/value heads instead of 8, the cache held half the numbers. This is where GQA pays off.
 
 Memory aid: **keep what never changes; only compute what is new.**

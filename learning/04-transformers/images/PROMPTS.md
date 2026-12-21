@@ -29,19 +29,22 @@ Alt text for each figure is in the notebook beside the image.
 
 ## 02-attention-shapes-mai.png
 
-Status: generated (MAI-Image-2.6) with the helper in
-`03-language-model-foundations/03-language-models/scripts/generate_illustrations.py`. The full prompt,
-acceptance criteria and prohibited content are in [02-attention-shapes-prompts.json](02-attention-shapes-prompts.json).
-Regenerate with `python scripts/generate_illustrations.py --manifest <path to that JSON> --force`
-from the 03-language-models folder.
+Status: drawn in code, replacing MAI artwork that showed eight columns while labeling them sixteen.
+[make_score_figures.py](../scripts/make_score_figures.py) draws every cell explicitly and rejects
+overlapping or spilling text. Regenerate from this lesson with
+`python scripts/make_score_figures.py --attention-shapes`.
+The filename is retained so existing notebook links keep working.
+The [original prompt](02-attention-shapes-prompts.json) is historical, not the current generator.
 
 Used in: Section 1 of [the complete Transformer block](../02-complete-transformer-block.ipynb).
-Follows Q as 6 words x 16 numbers, regrouped into 4 stacked head sheets, scored, blended with V and
-glued back to 16, with the operation on every arrow and the shape under every stage.
+Follows Q as 6 words x 16 numbers, regrouped into four fully visible 6 x 4 head grids,
+scored as four 6 x 6 grids, blended with V back into four 6 x 4 grids, then joined and mixed
+back to 16. Every stage names its operation and tensor shape.
 
-Accuracy note: text, colours, row counts and operation labels were checked against the notebook.
-Column counts per tile grid are illustrative (the model does not draw exact counts), so the notebook
-says the printed shapes are the exact part. Alt text is in the notebook beside the image.
+Accuracy note: every grid has exact row and column counts, checked by the figure tests.
+Head colors apply before the learned output mix; gray final slots avoid implying that each output
+slice still belongs to one head. The grids show shapes, not measured activation values.
+Alt text is in the notebook beside the image.
 
 ## 01-independent-lookups.svg
 

@@ -48,6 +48,12 @@ Both models trained happily and both printed a loss. Only the floor told them ap
 
 Sentences differ in length, so a batch is padded with `<PAD>` on the right and padded answers are skipped by the loss. Do the pads leak into real words? Not here. Pads sit to the right of every real word, and the causal rule never lets a word look right, so no real word can see one. Scoring a short sentence alone and padded inside a batch gave identical scores. A reader that looks both ways, or padding on the left, would need a padding mask.
 
+Three protections do different jobs: causal visibility hides later key positions,
+a padded-key mask hides placeholder keys, and an ignored loss target removes a
+prediction from grading. Ignoring an answer does not hide that input from attention.
+Right-padding lets the causal rule do the key-hiding job in this specific model;
+it does not make padded-key masks unnecessary in every layout.
+
 ## 5. Writing is one word at a time
 
 Training scores every position at once, because the whole page is known. Writing cannot: the next input depends on the last choice.

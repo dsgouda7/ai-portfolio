@@ -1,6 +1,7 @@
-"""Draw Section 7's three score figures from the lesson's own numbers.
+"""Draw Part 1's score figures and Part 2's exact attention-shape diagram.
 
 Run from anywhere: python scripts/make_score_figures.py [--out IMAGE_DIR]
+Use --attention-shapes to draw only Part 2's diagram.
 Every number on a figure is computed here from the same hand-set values the
 notebook uses, and each figure is checked for overlapping or spilling text.
 """
@@ -184,6 +185,63 @@ def one_weight_one_knob(out: Path) -> Path:
     return path
 
 
+def attention_shapes(out: Path) -> Path:
+    canvas = Canvas(68, "Six words, sixteen slots: split, score, blend, join")
+    canvas.text(3, 9, "Every slot is one number. A, B, C and D identify the four heads.", 10, MUTED)
+    colors = [BLUE, AMBER, "#4ade80", "#c084fc"]
+
+    def grid(left, top, rows, columns, width, height, column_colors, name):
+        for row in range(rows):
+            for column in range(columns):
+                canvas.axes.add_patch(Rectangle(
+                    (left + column * width, top + row * height), width, height,
+                    facecolor=column_colors[column], edgecolor=BACKGROUND, linewidth=0.7,
+                    gid=f"{name}:{row}:{column}",
+                ))
+
+    stages = [
+        (10, "Q after W_Q", "one row per word", "(1, 6, 16)"),
+        (30, "Regroup", "view + transpose", "(1, 4, 6, 4)"),
+        (50, "Score", "Q @ K.T, scale, softmax", "(1, 4, 6, 6)"),
+        (70, "Blend", "weights @ V", "(1, 4, 6, 4)"),
+        (90, "Join + mix", "transpose, view, W_O", "(1, 6, 16)"),
+    ]
+    for center, title, operation, shape in stages:
+        canvas.text(center, 16, title, 10, TEXT, ha="center", weight="bold")
+        canvas.text(center, 19.5, operation, 7.5, MUTED, ha="center")
+        canvas.text(center, 51, shape, 10, TEXT, ha="center")
+    for start in (18.2, 38.2, 58.2, 78.2):
+        canvas.arrow((start, 36), (start + 3, 36))
+
+    grid(4.4, 29, 6, 16, 0.82, 2.6, [color for color in colors for _ in range(4)], "input")
+    grid(84.4, 29, 6, 16, 0.82, 2.6, [MUTED] * 16, "output")
+    for row, token in enumerate(TOKENS):
+        for left in (3.7, 83.7):
+            canvas.text(left, 29 + row * 2.6 + 1.3, token, 8, TEXT, ha="right")
+    for head, color in enumerate(colors):
+        canvas.text(4.4 + (head * 4 + 2) * 0.82, 26, chr(65 + head),
+                    8, color, ha="center", weight="bold")
+        for stage, start, columns in [("regroup", 23, 4), ("score", 42.5, 6), ("blend", 63, 4)]:
+            left = start + (head % 2) * 9
+            top = 24 + (head // 2) * 14
+            canvas.text(left + columns * 0.95 / 2, top - 2, f"Head {chr(65 + head)}",
+                        7.5, color, ha="center")
+            grid(left, top, 6, columns, 0.95, 1.45, [color] * columns, f"{stage}-{head}")
+
+    canvas.text(10, 55, "16 slots = 4 groups of 4", 8, MUTED, ha="center")
+    canvas.text(30, 55, "4 full grids, each 6 x 4", 8, MUTED, ha="center")
+    canvas.text(50, 55, "4 full grids, each 6 x 6", 8, MUTED, ha="center")
+    canvas.text(70, 55, "4 full grids, each 6 x 4", 8, MUTED, ha="center")
+    canvas.text(90, 55, "16 mixed output slots", 8, MUTED, ha="center")
+    canvas.text(3, 60, "Scoring adds away the 4 features. Its rows AND columns now count words.", 10, MUTED)
+    canvas.text(3, 64, "Blending V returns 4 features per head. Joining gives 16; W_O mixes them, so the output is gray.",
+                9, MUTED)
+    out.mkdir(parents=True, exist_ok=True)
+    path = out / "02-attention-shapes-mai.png"
+    canvas.save(path)
+    return path
+
+
 def main(out: Path = LESSON / "images") -> list[Path]:
     out.mkdir(parents=True, exist_ok=True)
     return [eight_comparisons(out), where_the_eight_goes(out), one_weight_one_knob(out)]
@@ -192,5 +250,8 @@ def main(out: Path = LESSON / "images") -> list[Path]:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, default=LESSON / "images")
-    for written in main(parser.parse_args().out):
+    parser.add_argument("--attention-shapes", action="store_true")
+    arguments = parser.parse_args()
+    written_paths = [attention_shapes(arguments.out)] if arguments.attention_shapes else main(arguments.out)
+    for written in written_paths:
         print("Saved", written)

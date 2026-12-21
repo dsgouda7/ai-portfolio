@@ -54,6 +54,24 @@ weighted values          (B, H, S, D/H)
 concatenate + project    (B, S, D)
 ```
 
+### Give each head a word-by-feature sheet
+
+The projected row has sixteen numbers. Split each word's row into four strips of
+four, then collect the same strip from every word onto one sheet. Every head still
+has every word; no sentence is split into separate groups of words.
+
+The first arrangement is `(batch, words, heads, features)`. Move heads in front of
+words so the last two axes are `(words, features)`. Matrix multiplication now
+compares words inside each head. Leave the axes unchanged and it can instead
+compare head strips within each word, while still producing a valid-looking tensor.
+
+One query row of four features meets one key column of four features. Multiplying
+matching features and adding them gives one score. Six query rows against six key
+columns therefore give six-by-six scores per head. Softmax runs across source-word
+columns; each resulting scalar weight scales a whole V row. Blending returns four
+features per word and head. Joining the strips restores sixteen; the learned output
+mix then crosses the head boundaries.
+
 The implementation packs each kind of conversion into one larger matrix, then splits its output
 into heads. The input itself is not cut into separate pieces before each head can see it.
 Model width must divide evenly by head count. More heads are not automatically better. With model width 128, four heads give each head width 32; sixteen heads leave width 8. More heads provide more routing tables, but each table works with a narrower feature view.
@@ -129,6 +147,18 @@ A later layer can operate on relationships discovered by earlier layers. Sequenc
 
 The final vectors are not tokens or probabilities. They are contextual feature representations waiting for a task-specific output head.
 
+### A ready-made block keeps the same boundary
+
+PyTorch's ready-made encoder layer packages the same attention, private processor,
+normalization and residual additions. It is not another attention step after our block.
+We give it already positioned rows and choose pre-normalization to match our ordering.
+
+The batch axis is a wall between sentences: words inside one sentence may exchange clues,
+but separate sentences may not. In the notebook, the first sentence gives the same output,
+up to rounding, whether it runs alone or beside a numerically changed second input.
+The explicit batch-first layout tells the ready-made layer where that wall belongs.
+Matching shape and ordering does not mean independently initialized blocks give identical numbers.
+
 ## 7. The vocabulary head produces logits
 
 For language modeling, a vocabulary head maps every final token vector to one score per vocabulary item:
@@ -149,6 +179,21 @@ target:  the   cat sat on  the mat
 ```
 
 A causal mask prevents each input position from reading later answer tokens while all positions are scored in parallel.
+
+### One sentence can ask for one answer
+
+For "the cat sat on the mat", writing asks for a next-word score list at each position.
+Classification might ask only whether the whole sentence is about a cat.
+The block still returns one contextual row per word; the output head changes.
+
+The simplest sentence head averages the word rows, keeping one average for each feature.
+Six rows of sixteen numbers become one row of sixteen, then a small learned head makes
+two label scores. Averaging the features instead would leave one number per word:
+the wrong summary for this job.
+
+Those scores are untrained logits, not evidence of cat recognition. The notebook measures
+the readout's shape, not its accuracy. Averaging also loses the individual rows; it is not
+a replacement for the detailed source memory our writer needs.
 
 ## 8. One loss trains the complete path
 
@@ -204,8 +249,22 @@ In the notebook, with no dropout the held-back loss bottomed out at epoch 10 (ab
 
 The block components are shared. Masks and the source/target boundary change how information is allowed to move.
 
+### Blank slots must not count as words
+
+Padding makes a batch rectangular, not longer in meaning. Averaging six real rows and
+three zero rows divides by nine, shrinking the summary to two-thirds of its original value.
+The notebook recovers the original summary by selecting only real rows before averaging.
+Changing the padded numbers to `100` still leaves that summary unchanged.
+
+This is a pooling check with padding added after the block, not an attention-masking test.
+Attention must separately ignore padded keys, word-prediction loss must skip padded answers,
+and a sentence summary must exclude padded rows. An all-padding sentence has no summary;
+the helper reports an error rather than silently inventing one.
+
 ## 12. Practical failure modes
 
+- **Confusing sentences with positions:** explicitly match the ready-made layer's batch layout to the input.
+- **Averaging padding into a sentence summary:** select real token rows, even if padding happens to be zero.
 - **Leaving dropout on while scoring or writing:** the model flips coins and gives different answers to the same input. Call `model.eval()`.
 - **Forgetting that `scaled_dot_product_attention` ignores `eval()`:** pass `dropout_p` only when training.
 - **Starting every weight at the same value:** hidden units stay copies of each other and learning cannot tell them apart.

@@ -478,6 +478,30 @@ class ScoreFigureTests(unittest.TestCase):
         self.assertIn(f"images/{prompts[0]['filename']})", text)
         self.assertTrue((lesson / "images" / prompts[0]["filename"]).exists())
 
+    def test_shape_diagram_draws_exact_feature_and_score_grid_counts(self):
+        grids = {}
+        save = self.figures.Canvas.save
+
+        def check_grids(canvas, path):
+            for artist in canvas.axes.patches:
+                identifier = artist.get_gid()
+                if identifier is not None:
+                    name, row, column = identifier.split(":")
+                    grids.setdefault(name, []).append((int(row), int(column)))
+            save(canvas, path)
+
+        with tempfile.TemporaryDirectory() as folder, patch.object(self.figures.Canvas, "save", check_grids):
+            self.figures.attention_shapes(Path(folder))
+
+        expected = {"input": (6, 16), "output": (6, 16)}
+        for head in range(4):
+            expected.update({f"regroup-{head}": (6, 4), f"score-{head}": (6, 6), f"blend-{head}": (6, 4)})
+        self.assertEqual(set(grids), set(expected))
+        for name, (rows, columns) in expected.items():
+            with self.subTest(grid=name):
+                self.assertEqual(len(grids[name]), rows * columns)
+                self.assertEqual(set(grids[name]), {(row, column) for row in range(rows) for column in range(columns)})
+
     def test_figure_numbers_equal_the_numbers_the_notebook_computes(self):
         state = {"torch": torch, "math": math, "walkthrough": walkthrough,
                  "TOKENS": self.figures.TOKENS}
@@ -776,6 +800,98 @@ class ShortTransformerTests(unittest.TestCase):
         changed = sources.clone()
         changed[:, 7] = (changed[:, 7] + 1) % 12
         self.assertFalse(torch.allclose(model.encode(sources)[:, 0], model.encode(changed)[:, 0]))
+
+
+class AttentionLayoutTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        path = Path(__file__).resolve().parents[1] / "02-complete-transformer-block.ipynb"
+        notebook = json.loads(path.read_text(encoding="utf-8"))
+        cls.cells = {cell["id"]: "".join(cell["source"]) for cell in notebook["cells"]}
+
+    def run_layout(self, heads):
+        state = {"torch": torch, "math": math, "D_MODEL": 16, "NUM_HEADS": heads,
+                 "TOKENS": ["the", "cat", "sat", "on", "the", "mat"]}
+        with redirect_stdout(io.StringIO()):
+            for name in ["layout-labelled-rows-compute", "layout-attention-dot-compute"]:
+                exec(self.cells[name], state)
+        return state
+
+    def test_word_pair_tables_match_independent_feature_by_feature_scores(self):
+        for heads in (2, 4):
+            with self.subTest(heads=heads):
+                state = self.run_layout(heads)
+                rows, width = state["layout_rows"][0], 16 // heads
+                expected = []
+                for head in range(heads):
+                    head_scores = []
+                    for asking in range(6):
+                        scores = []
+                        for source in range(6):
+                            score = sum(
+                                float(rows[asking, head * width + feature]) / 100
+                                * float(rows[5 - source, head * width + feature]) / 100
+                                for feature in range(width)
+                            )
+                            scores.append(score)
+                        head_scores.append(scores)
+                    expected.append(head_scores)
+                torch.testing.assert_close(state["layout_scores"], torch.tensor([expected]), atol=1e-6, rtol=1e-5)
+                self.assertEqual(tuple(state["layout_wrong"].shape), (1, 6, heads, heads))
+
+    def test_join_keeps_every_word_and_each_heads_complete_slice(self):
+        for heads in (2, 4):
+            with self.subTest(heads=heads):
+                state = self.run_layout(heads)
+                width = 16 // heads
+                for word in range(6):
+                    for head in range(heads):
+                        torch.testing.assert_close(
+                            state["layout_joined"][0, word, head * width:(head + 1) * width],
+                            state["layout_blended"][0, head, word],
+                        )
+
+
+class ClassificationReadoutTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        path = Path(__file__).resolve().parents[1] / "02-complete-transformer-block.ipynb"
+        notebook = json.loads(path.read_text(encoding="utf-8"))
+        cells = {cell["id"]: "".join(cell["source"]) for cell in notebook["cells"]}
+        inputs = torch.arange(96, dtype=torch.float32).reshape(1, 6, 16) / 16
+        cls.state = {
+            "torch": torch, "nn": torch.nn, "F": torch.nn.functional, "SEED": 23,
+            "D_MODEL": 16, "NUM_HEADS": 4, "D_FF": 32,
+            "TOKENS": ["the", "cat", "sat", "on", "the", "mat"],
+            "x_demo": inputs, "block_output": inputs + 0.5,
+        }
+        cls.random_before = torch.get_rng_state().clone()
+        with redirect_stdout(io.StringIO()):
+            for name in ["ready-made-block-compute", "classification-readout-compute", "masked-pooling-compute"]:
+                exec(cells[name], cls.state)
+        cls.random_after = torch.get_rng_state().clone()
+
+    def test_readout_detours_do_not_change_later_random_initialization(self):
+        self.assertTrue(torch.equal(self.random_before, self.random_after))
+
+    def test_pooling_ignores_padding_separately_for_each_sentence(self):
+        rows = torch.tensor([[[2., 4.], [4., 8.], [100., 200.]],
+                             [[9., 12.], [300., 400.], [500., 600.]]])
+        keep = torch.tensor([[True, True, False], [True, False, False]])
+
+        summary = self.state["mean_real_tokens"](rows, keep)
+
+        torch.testing.assert_close(summary, torch.tensor([[3., 6.], [9., 12.]]))
+
+    def test_pooling_reports_a_sentence_with_no_real_tokens(self):
+        with self.assertRaisesRegex(ValueError, "at least one real token"):
+            self.state["mean_real_tokens"](torch.ones(1, 2, 3), torch.zeros(1, 2, dtype=torch.bool))
+
+    def test_pooling_requires_a_matching_boolean_mask(self):
+        for mask in [torch.ones(1, 3, dtype=torch.bool), torch.ones(1, 2)]:
+            with self.subTest(mask_shape=tuple(mask.shape), mask_dtype=mask.dtype):
+                with self.assertRaises(ValueError):
+                    self.state["mean_real_tokens"](torch.ones(1, 2, 3), mask)
 
 
 if __name__ == "__main__":

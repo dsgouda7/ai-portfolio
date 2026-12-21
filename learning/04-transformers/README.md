@@ -64,6 +64,10 @@ Section 5 asks where the starting weights come from (equal starts, a plain 24-la
 Section 7 builds the data steps by hand (`make_pairs`, `Dataset`, `collate_fn`, `DataLoader`) so each one is visible;
 Section 8 swaps in ready-made parts (the Hugging Face T5 tokenizer, one `reshape` into back-to-back blocks, and `DataCollatorForSeq2Seq`
 for padding and the decoder's shifted input) and spends its code on the model. It also configures dropout in three places (word rows, each sub-layer's update, attention weights), switches it with `train()` and `eval()`, and compares three settings. The download helper is [corpus.py](lib/corpus.py).
+Three short detours connect the block to practical code: a ready-made encoder layer keeps sentences separate in a batch; a sentence head averages contextual word rows into one label-score list; and a real-token mask keeps padding out of that average. These are measured shape and masking checks, not a trained text-classification benchmark.
+The detours draw on the encoder-layer, sentence-readout and padding ideas in IBM Skills Network's *Applying Transformers for Classification* lab, rewritten around this chapter's own example.
+The attention-shape diagram is drawn in code with exactly sixteen slots per token and four per head. Regenerate it with `python scripts/make_score_figures.py --attention-shapes`. Section 8 uses torchtune's RoPE directly; the earlier additive position helper is only a recap, not another RoPE implementation.
+A labelled-row walkthrough beside the first attention implementation shows why words and heads swap axes, checks a word-pair dot product by hand, and follows whole V rows back into joined head slices.
 [Notebook](02-complete-transformer-block.ipynb) · [Theory notes](notes/02-complete-transformer-block-theory.md)
 
 ### Part 3 — One growing page, the decoder-only model
@@ -72,6 +76,7 @@ Takes Part 2's reader away and keeps the writer. Shows that a model reading its 
 cheat unless later words are hidden, measures that against the lowest loss an honest guesser
 could reach, pads batches safely, writes one word at a time (greedy, temperature, top-k), and
 ends with the cost of re-reading the page for every new word.
+The padding check distinguishes causal visibility, padded-key visibility, and ignored loss targets rather than treating them as one mask.
 [Notebook](03-decoder-only-language-model.ipynb) · [Theory notes](notes/03-decoder-only-language-model-theory.md)
 
 ### Part 4 — Does the writer use its source?
@@ -79,6 +84,7 @@ ends with the cost of re-reading the page for every new word.
 Reuses Part 2's encoder-decoder on a reversal job where the source decides every answer.
 Tests the writer with somebody else's source, compares a row per source word with one
 averaged note, scores practice against writing, and reads the cross-attention table.
+A tiny order-collision check separates averaging raw word rows plus position patterns from averaging the reader's already contextual rows.
 [Notebook](04-encoder-decoder-and-cross-attention.ipynb) · [Theory notes](notes/04-encoder-decoder-and-cross-attention-theory.md)
 
 ### Part 5 — Inside a modern decoder-only LLM
@@ -86,6 +92,7 @@ averaged note, scores practice against writing, and reads the cross-attention ta
 Looks at the block changes in current LLMs that improve scaling, long context, and
 memory use, while next-word prediction stays exactly the same. It also builds the
 KV cache that answers Part 3's re-reading complaint.
+The cache explanation contrasts full-page square scores with the one-query-by-prefix rectangle and explains why visibility must use real token positions.
 [Notebook](05-modern-decoder-only-llm.ipynb) · [Theory notes](notes/05-modern-decoder-only-llm-theory.md)
 
 ## Quick revision notes

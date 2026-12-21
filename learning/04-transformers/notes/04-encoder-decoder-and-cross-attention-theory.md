@@ -43,6 +43,19 @@ A cheaper idea: average the memory into one note and hand the writer only that. 
 
 One note does not fall to guessing. The reader's attention had already mixed position into every row, so the average still carries some order. But whole answers are where it hurts. Trying about four times the training helped but did not close the gap, so this is a slower, weaker road for this job, not a proof it can never work.
 
+### An average can happen before or after context
+
+Average raw word rows and `cat sat` has the same total as `sat cat`. Add one fixed
+position row per slot before averaging and both still sum the same two word rows
+and the same two position rows. The notebook's tiny example gives `[1.5, 2.5]`
+for both orders.
+
+Our one-note reader averages later, after position-aware attention has changed the
+rows according to their surroundings. Reordering words can change the rows
+themselves, not merely their order in the sum. Some order can therefore survive.
+What the writer loses is separately addressable source positions. That is a
+different limitation from averaging raw lookups before any context was gathered.
+
 ## 5. Practice is not writing
 
 During practice the writer is handed the correct earlier words. When writing, it uses its own. One early slip then changes every later input, and the later steps never practised on inputs with that slip in them.
