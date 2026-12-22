@@ -28,6 +28,21 @@ from lib import corpus
 from lib import score_scaling as scaling
 from lib import score_walkthrough as walkthrough
 
+LESSON = Path(__file__).resolve().parents[1]
+PART_NOTEBOOKS = ["02-complete-transformer-block.ipynb", "03-encoder-only-masked-language-model.ipynb",
+                  "04-decoder-only-language-model.ipynb", "05-encoder-decoder-and-cross-attention.ipynb"]
+
+
+def lesson_cells(names=PART_NOTEBOOKS, kind=None):
+    """Map cell id to source across the named notebooks (ids are unique across the stage)."""
+    cells = {}
+    for name in names:
+        for cell in json.loads((LESSON / name).read_text(encoding="utf-8"))["cells"]:
+            if kind is None or cell["cell_type"] == kind:
+                assert cell["id"] not in cells, f"duplicate cell id {cell['id']}"
+                cells[cell["id"]] = "".join(cell["source"])
+    return cells
+
 
 class NotebookSetupTests(unittest.TestCase):
     @classmethod
@@ -614,9 +629,7 @@ class ScoreScalingTests(unittest.TestCase):
 class ShortTransformerTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        path = Path(__file__).resolve().parents[1] / "02-complete-transformer-block.ipynb"
-        notebook = json.loads(path.read_text(encoding="utf-8"))
-        cells = {cell.get("id"): "".join(cell["source"]) for cell in notebook["cells"]}
+        cells = lesson_cells()
         cls.cells = cells
         cls.state = {"torch": torch, "nn": torch.nn, "F": torch.nn.functional, "math": math, "SEED": 23,
                      }
@@ -693,10 +706,14 @@ class ShortTransformerTests(unittest.TestCase):
     def run_ready_made_cells(self, *names):
         state = {"torch": torch, "nn": torch.nn, "F": torch.nn.functional, "math": math, "SEED": 23}
         output = io.StringIO()
+        fake_articles = [f"Place{i} is an unincorporated community in County{i % 7}, in the U.S. state of Ohio. " * 4
+                         for i in range(40)]
         with patch.object(corpus, "ensure_corpus", return_value=self.state["CORPUS_FILE"]), \
+                patch.object(corpus, "ensure_wikipedia_places", side_effect=lambda: list(fake_articles)), \
                 redirect_stdout(output):
             for name in names:
                 exec(self.cells[name], state)
+        state["fake_articles"] = fake_articles
         return state, output.getvalue()
 
     def test_ready_made_blocks_equal_hand_built_pairs_with_no_overlap(self):
@@ -713,21 +730,37 @@ class ShortTransformerTests(unittest.TestCase):
         self.assertEqual(batch["decoder_input_ids"].tolist(), [pair[1][:-1] for pair in built])
         self.assertEqual(tuple(next(iter(state["loader"]))["input_ids"].shape), (min(32, len(state["train_examples"])), 32))
 
-    def test_writing_demo_holds_back_whole_unique_stories_before_tokenizing(self):
+    def test_writing_demo_holds_back_whole_articles_before_tokenizing(self):
         self.need_data()
         state, _ = self.run_ready_made_cells("short-data")
-        train, held_back = state["train_stories"], state["val_stories"]
+        train, held_back = state["train_articles"], state["val_articles"]
         self.assertTrue(train)
         self.assertTrue(held_back)
-        self.assertEqual(len(train), len(set(train)))
-        self.assertEqual(len(held_back), len(set(held_back)))
         self.assertTrue(set(train).isdisjoint(held_back))
-        self.assertEqual(set(train + held_back), set(corpus.make_animal_stories()))
-        for stories, token_ids in [(train, state["train_ids"]), (held_back, state["val_ids"])]:
+        self.assertEqual(sorted(train + held_back), sorted(state["fake_articles"]))
+        for articles, token_ids in [(train, state["train_ids"]), (held_back, state["val_ids"])]:
             expected = state["tokenizer"](
-                " ".join(stories), add_special_tokens=False, verbose=False
+                " ".join(articles), add_special_tokens=False, verbose=False
             )["input_ids"]
             self.assertEqual(token_ids, expected)
+
+    def test_wikipedia_places_are_downloaded_once_and_stubs_are_skipped(self):
+        one = {"query": {"categorymembers": [{"title": "Alpha"}, {"title": "Beta"}]}}
+        two = {"query": {"categorymembers": [{"title": "Alpha"}]}}  # a title in two categories is asked for once
+        intros = {"query": {"pages": [
+            {"title": "Alpha", "extract": "Alpha is an unincorporated community in Ohio.\n\nIt has one road and a church."},
+            {"title": "Beta", "extract": "Beta."},
+        ]}}
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "sub" / "places.json"
+            with patch.object(corpus, "_wikipedia", side_effect=[one, two, intros]) as api, \
+                    patch.object(corpus.time, "sleep"):
+                corpus.download_wikipedia_places(path, categories=["One", "Two"])
+            self.assertEqual(api.call_args_list[2].kwargs["titles"], "Alpha|Beta")
+            with patch.object(corpus, "_wikipedia", side_effect=AssertionError("must read the saved file")):
+                texts = corpus.ensure_wikipedia_places(path)
+        self.assertEqual(texts, ["Alpha is an unincorporated community in Ohio. It has one road and a church."])  # the stub is skipped
+        self.assertEqual(corpus.PLACES_FILE.parent.name, "data")  # the git-ignored data/ folder
 
     def test_collator_padding_is_hidden_from_the_model_and_the_loss(self):
         self.need_data()
@@ -900,9 +933,8 @@ class AttentionLayoutTests(unittest.TestCase):
 class PredictionWalkthroughTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        path = Path(__file__).resolve().parents[1] / "02-complete-transformer-block.ipynb"
-        notebook = json.loads(path.read_text(encoding="utf-8"))
-        cls.cells = {cell["id"]: "".join(cell["source"]) for cell in notebook["cells"]}
+        path = LESSON / "02-complete-transformer-block.ipynb"
+        cls.cells = lesson_cells()
         cls.state = {"__vsc_ipynb_file__": str(path)}
         with redirect_stdout(io.StringIO()), patch.object(plt, "show", side_effect=lambda: plt.close(plt.gcf())):
             for name in [
@@ -938,9 +970,8 @@ class PredictionWalkthroughTests(unittest.TestCase):
 class ClassificationReadoutTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        path = Path(__file__).resolve().parents[1] / "02-complete-transformer-block.ipynb"
-        notebook = json.loads(path.read_text(encoding="utf-8"))
-        cells = {cell["id"]: "".join(cell["source"]) for cell in notebook["cells"]}
+        path = LESSON / "02-complete-transformer-block.ipynb"
+        cells = lesson_cells()
         cls.state = {"__vsc_ipynb_file__": str(path)}
         with redirect_stdout(io.StringIO()), patch.object(plt, "show", side_effect=lambda: plt.close(plt.gcf())):
             for name in ["fecd2672", "0850d7a5", "b38fafc9", "f81edb6b"]:
@@ -1056,14 +1087,13 @@ class PartTwoFigureScriptTests(unittest.TestCase):
                 self.assertGreater(path.stat().st_size, 10_000)
 
     def test_every_figure_is_committed_and_shown_in_the_notebook(self):
-        markdown = "\n".join("".join(cell["source"]) for cell in self.notebook["cells"]
-                             if cell["cell_type"] == "markdown")
+        markdown = "\n".join(lesson_cells(kind="markdown").values())
         for name in self.figures.FIGURE_FILENAMES:
             with self.subTest(figure=name):
                 self.assertIn(f"images/{name})", markdown)
                 self.assertTrue((self.lesson / "images" / name).is_file())
 
-    def test_dropout_chart_does_not_clip_losses_from_the_easier_corpus(self):
+    def test_dropout_chart_does_not_clip_low_or_high_losses(self):
         state = {"CURVE_EPOCHS": 3, "curves": {0.0: [8.0, 2.0, 0.3], 0.1: [8.1, 2.4, 0.5]}}
         with patch.object(self.figures, "save") as save:
             self.figures.dropout_held_back_loss(state, self.lesson / "images")
@@ -1077,9 +1107,8 @@ class PartTwoFigureScriptTests(unittest.TestCase):
 class EncoderDecoderCrossAttentionTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        path = Path(__file__).resolve().parents[1] / "02-complete-transformer-block.ipynb"
-        notebook = json.loads(path.read_text(encoding="utf-8"))
-        cells = {cell["id"]: "".join(cell["source"]) for cell in notebook["cells"]}
+        path = LESSON / "02-complete-transformer-block.ipynb"
+        cells = lesson_cells()
         cls.state = {"__vsc_ipynb_file__": str(path)}
         with redirect_stdout(io.StringIO()):
             for name in ["fecd2672", "0850d7a5", "b38fafc9", "f81edb6b", "encdec-compute"]:
@@ -1129,6 +1158,142 @@ class RopeFigureScriptTests(unittest.TestCase):
         setup = next("".join(cell["source"]) for cell in self.notebook["cells"] if cell["id"] == "fecd2672")
         self.assertNotIn("sinusoidal", setup)
         self.assertIn("x_demo = demo_embedding(TOKEN_IDS)", setup)
+
+
+class EncoderOnlyMaskedModelTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        lesson = Path(__file__).resolve().parents[1]
+        notebook = json.loads((lesson / "03-encoder-only-masked-language-model.ipynb").read_text(encoding="utf-8"))
+        cls.cells = {cell["id"]: "".join(cell["source"]) for cell in notebook["cells"] if cell["cell_type"] == "code"}
+        cls.markdown = "\n".join("".join(cell["source"]) for cell in notebook["cells"] if cell["cell_type"] == "markdown")
+        cls.lesson = lesson
+
+    def load_data_cell(self):
+        census = ("{0} is a census-designated place (CDP) in Harris County, Texas, United States. "
+                  "The population was {1} at the 2020 census.")
+        community = "{0} is an unincorporated community in Pike County, in the U.S. state of Ohio. It has one church."
+        fake = [census.format(f"Town{i}", 100 + i) if i % 2 else community.format(f"Town{i}") for i in range(40)]
+        import random
+        from collections import Counter
+        state = {"torch": torch, "random": random, "re": re, "Counter": Counter, "SEED": 23}
+        with patch.object(corpus, "ensure_wikipedia_places", side_effect=lambda: list(fake)), \
+                redirect_stdout(io.StringIO()):
+            exec(self.cells["data"], state)
+        return state, fake
+
+    def test_held_back_paragraphs_are_split_off_before_anything_else(self):
+        state, fake = self.load_data_cell()
+        train, held = state["train_paragraphs"], state["held_back"]
+        self.assertEqual(sorted(train + held), sorted(fake))
+        self.assertTrue(set(train).isdisjoint(held))
+        self.assertEqual(len(held), len(fake) - int(len(fake) * 0.9))
+        self.assertEqual(tuple(state["train_ids"].shape), (len(train), 64))  # every paragraph padded or cut to 64 words
+
+    def test_classifier_never_sees_the_giveaway_words_but_school_one_still_reads_them(self):
+        state, _ = self.load_data_cell()
+        giveaways = {state["word_id"].get(word) for word in ["unincorporated", "designated", "CDP"]} - {None}
+        self.assertTrue(giveaways)  # the words are in the vocabulary, so school one reads them
+        raw = {int(i) for i in state["train_ids"].flatten()}
+        blanked = {int(i) for i in state["train_inputs"].flatten()}
+        self.assertTrue(giveaways <= raw)
+        self.assertTrue(giveaways.isdisjoint(blanked))
+        for paragraph, label in zip(state["train_paragraphs"], state["train_labels"].tolist()):
+            self.assertEqual(label, int("census-designated" in paragraph))
+
+    def test_hiding_words_never_touches_padding_or_unknown_words_and_keys_only_hidden_places(self):
+        state, _ = self.load_data_cell()
+        exec(self.cells["hide-words"].split("\n\n\ntorch.manual_seed")[0], state)
+        hide_words, PAD, UNK, MASK = state["hide_words"], state["PAD"], state["UNK"], state["MASK"]
+        torch.manual_seed(0)
+        ids = torch.randint(3, 50, (200, 64))
+        ids[:, 50:] = PAD                                              # padding at the end of every row
+        ids[:, 10] = UNK                                               # and one unknown word in every row
+        shown, key = hide_words(ids, generator=torch.Generator().manual_seed(1))
+        hidden = shown == MASK
+        self.assertTrue((ids[hidden] > UNK).all())                     # only real words are ever hidden
+        self.assertTrue(torch.equal(key[hidden], ids[hidden]))         # the answer key holds the true word there
+        self.assertTrue((key[~hidden] == -100).all())                  # and is ignored everywhere else
+        self.assertTrue(torch.equal(shown[~hidden], ids[~hidden]))     # nothing else changes
+        real = ids > UNK
+        self.assertAlmostEqual(hidden.sum().item() / real.sum().item(), 0.15, delta=0.02)
+        again = hide_words(ids, generator=torch.Generator().manual_seed(1))[0]
+        self.assertTrue(torch.equal(shown, again))                     # a fixed generator gives the same blanks
+
+    def test_head_swap_is_one_argument_and_the_notebook_says_so(self):
+        source = self.cells["fine-tune"]
+        self.assertEqual(source.count("encoder.load_state_dict(start_weights)"), 1)
+        self.assertIn("if start_weights is not None:", source)
+        self.assertIn("fine_tune(None, k, seed)", self.cells["scratch-run"])
+        self.assertIn("fine_tune(pretrained_weights, k, seed)", self.cells["pretrained-run"])
+
+    def test_notebook_links_exist_and_image_is_committed(self):
+        for target in re.findall(r"\]\(([^)#]+)(?:#[^)]*)?\)", self.markdown):
+            if not re.match(r"[a-z]+:", target):
+                self.assertTrue((self.lesson / target).exists(), target)
+        self.assertTrue((self.lesson / "images" / "03-mask-input-versus-loss.jpeg").is_file())
+
+
+class StageRouteTests(unittest.TestCase):
+    """The Parts must keep their numbers in sync across file names, titles, the README and the route picture."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.lesson = Path(__file__).resolve().parents[1]
+        cls.notebooks = sorted(cls.lesson.glob("[0-9][0-9]-*.ipynb"))
+        cls.readme = (cls.lesson / "README.md").read_text(encoding="utf-8")
+        spec = importlib.util.spec_from_file_location("make_reader_map", cls.lesson / "scripts" / "make_reader_map.py")
+        cls.reader_map = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.reader_map)
+
+    def test_parts_are_numbered_one_to_six_in_teaching_order(self):
+        names = [path.name for path in self.notebooks]
+        self.assertEqual([name[:2] for name in names], ["01", "02", "03", "04", "05", "06"])
+        self.assertEqual([name[3:-6] for name in names[2:]], [
+            "encoder-only-masked-language-model", "decoder-only-language-model",
+            "encoder-decoder-and-cross-attention", "modern-decoder-only-llm"])
+
+    def test_each_notebook_title_and_theory_note_carry_its_file_number(self):
+        for path in self.notebooks:
+            with self.subTest(notebook=path.name):
+                book = json.loads(path.read_text(encoding="utf-8"))
+                title = next("".join(cell["source"]) for cell in book["cells"] if "# Stage 04 Transformers, Part" in "".join(cell["source"]))
+                self.assertIn(f"Part {int(path.name[:2])}:", title)
+                if path.name[:2] != "01":
+                    self.assertTrue((self.lesson / "notes" / (path.stem + "-theory.md")).is_file())
+                    checkpoint = [c for c in book["cells"] if c["cell_type"] == "markdown" and "Checkpoint" in "".join(c["source"])]
+                    if path.name[:2] in {"03", "04", "05"}:
+                        self.assertTrue(any(f"## Chapter {int(path.name[:2])} Checkpoint" in "".join(c["source"]) for c in checkpoint))
+
+    def test_readme_lists_every_part_in_order_and_every_link_exists(self):
+        headings = re.findall(r"^### Part (\d) — ", self.readme, flags=re.M)
+        self.assertEqual(headings, ["1", "2", "3", "4", "5", "6"])
+        for target in re.findall(r"\]\(((?!http)[^)#]+)(?:#[^)]*)?\)", self.readme):
+            with self.subTest(link=target):
+                self.assertTrue((self.lesson / target).exists())
+        entry_rows = re.findall(r"^\| \[(\d)\. ", self.readme, flags=re.M)
+        self.assertEqual(entry_rows, ["1", "2", "3", "4", "5", "6"])
+
+    def test_notebook_links_to_other_parts_point_at_the_right_number(self):
+        for path in self.notebooks:
+            book = json.loads(path.read_text(encoding="utf-8"))
+            for cell in book["cells"]:
+                if cell["cell_type"] != "markdown":
+                    continue
+                for label, target in re.findall(r"\[Part (\d)[^\]]*\]\((0\d-[^)#]+\.ipynb)\)", "".join(cell["source"])):
+                    with self.subTest(notebook=path.name, link=target):
+                        self.assertEqual(target[:2], f"0{label}")
+                        self.assertTrue((self.lesson / target).is_file())
+
+    def test_route_picture_has_one_card_per_part_in_the_same_order(self):
+        self.assertEqual([card[0] for card in self.reader_map.CARDS], [1, 2, 3, 4, 5, 6])
+        self.assertIn("encoder-only", self.reader_map.CARDS[2][1])
+        self.assertIn("decoder-only", self.reader_map.CARDS[3][1])
+        self.assertIn("encoder-decoder", self.reader_map.CARDS[4][1])
+        with tempfile.TemporaryDirectory() as folder:
+            path = self.reader_map.main(Path(folder))
+            self.assertEqual(path.name, "04-reader-map.png")
+            self.assertGreater(path.stat().st_size, 10_000)
 
 
 if __name__ == "__main__":

@@ -79,7 +79,7 @@ Model width must divide evenly by head count. More heads are not automatically b
 For six positions and four heads, the module produces four six-by-six weight tables per
 batch item, then joins and mixes the results back into the original shape. The heatmaps
 come from random initialization; their differences are not evidence of learned head roles.
-This block takes plain word rows from setup, with no position signal, to keep the code focused. Section 11 below explains how the later encoder-decoder gets word order from RoPE.
+This block takes plain word rows from setup, with no position signal, to keep the code focused. Section 10 below explains how the later encoder-decoder gets word order from RoPE.
 
 ## 3. The FFN is each token's private workspace
 
@@ -147,106 +147,15 @@ A later layer can operate on relationships discovered by earlier layers. Sequenc
 
 The final vectors are not tokens or probabilities. They are contextual feature representations waiting for a task-specific output head.
 
-## 7. The vocabulary head produces logits
+## 7. A block's output is rows of features, not words
 
 After "the cat sat on the", the last row has sixteen features, not a word.
-Its largest feature is not a vocabulary ID. A learned scoring layer reads all
-sixteen numbers and produces one score for each of our eight vocabulary pieces.
-The same head reads every position's row; it does not select an input position
-the way attention does.
+Its largest feature is not a vocabulary ID. Turning rows into answers takes a
+separate, task-specific layer (a head), and which head you attach depends on the family.
 
-For language modeling, a vocabulary head maps every final token vector to one score per vocabulary item:
+The vocabulary head, the next-word loss and the headline classifier are not common to every family, so they now live with the family that uses them: [Part 3](03-encoder-only-masked-language-model-theory.md) (encoder-only), [Part 4](04-decoder-only-language-model-theory.md) (decoder-only) and [Part 5](05-encoder-decoder-and-cross-attention-theory.md) (encoder-decoder).
 
-```text
-hidden states    (B, S, D)
-vocabulary head
-logits           (B, S, V)
-```
-
-Logits are unnormalized scores. Softmax can turn one position's logits into a probability distribution, but cross-entropy loss should receive raw logits for numerical stability.
-
-In decoder training, position `i` predicts token `i + 1`. Shifted inputs and targets create many lessons from one sequence:
-
-```text
-input:   <BOS> the cat sat on  the
-target:  the   cat sat on  the mat
-```
-
-A causal mask prevents each input position from reading later answer tokens while all positions are scored in parallel.
-
-### One headline can ask for one category
-
-"Local team wins the final match" has one known category: Sports. The encoder
-still returns six word rows of sixteen features, not a Sports score.
-Average each feature column across the words to make one sixteen-number summary.
-We average encoded features, not word IDs or category scores. This is a simple
-summary choice, not something one-label prediction mathematically requires.
-
-A learned classifier reads the summary and produces four raw scores: Sports,
-Business, Science, World. Softmax turns them into category probabilities.
-Cross-entropy then reads the probability assigned to the **known** category,
-not whichever category currently scores highest, and gives one penalty.
-
-The notebook's untrained model prefers Science at 37.60%, but the correct Sports
-label receives 24.26%, giving a loss of 1.416. These are measured mechanics,
-not evidence of a trained news classifier. PyTorch's cross-entropy takes the
-raw scores and performs the softmax-based loss calculation internally; do not
-feed it the displayed probabilities.
-
-The category loss sends feedback through the classifier and the column averages
-into the encoder and word table. No detach breaks this path. Backward computes
-feedback, while an optimizer step must actually change the weights.
-The average also loses separately addressable word rows, so it is not a
-replacement for the source memory our writer needs.
-
-### Read a source, then write a target
-
-An encoder-decoder uses both ideas. The encoder reads the source with no mask and keeps
-one note row per source word; it is not averaged, because the writer needs the detail.
-The decoder writes like the decoder-only model, with one added sub-layer, cross-attention:
-queries come from the words being written, and keys and values come from the encoder's notes.
-The score table is `(writer words, source words)`, a rectangle whenever the two lengths differ (the notebook's toy has three of each, so it is square),
-and each row of weights adds to 1. After the blend, the decoder's feed-forward network, scoring
-head and next-word loss work as in the decoder-only case, now on the target.
-The notebook's 4.3 builds this table in the open with one head; Section 8 builds the real decoder layer.
-
-## 8. One loss trains the complete path
-
-Cross-entropy loss becomes large when the model assigns little probability to the actual next token. Backpropagation follows every operation that contributed to those logits:
-
-The notebook grades each of the six next-word questions separately, then averages
-their penalties. Raising only `mat`'s score for the last question lowers that
-question's penalty and leaves the other five unchanged. This is a hand-made control,
-not training: it shows what the loss rewards before an optimizer changes anything.
-
-```text
-loss
--> vocabulary head
--> final normalization
--> FFNs
--> attention output and Q/K/V projections
--> token embeddings
-```
-
-The notebook verifies non-zero gradients at the embedding table, an attention query projection, an FFN expansion, and the output head after one backward pass. It also checks that the head's weights are unchanged: backward records feedback; an optimizer step must apply it.
-
-Backpropagation is a training-time credit-assignment process. It is not another layer used during generation. The forward path predicts; the backward path computes how learned parameters should change.
-
-### Make the writing challenge small enough to see learning
-
-A novel has too many rare words and sentence patterns for a quick CPU demonstration.
-Section 8 instead uses 320 original animal stories with deliberately repeated wording:
-"The cat sat on the mat. It saw a red ball near the door." The animal, place, colour
-and toy change. Whole combinations are held back before tokenizing; the wording remains
-shared on purpose. The model still starts from scratch. T5 supplies a vocabulary, not weights.
-
-In a measured run, 224 updates lowered held-back loss from 10.381 to 0.287 and raised
-next-token accuracy from 0% to 87.1%. Scoring supplies the correct earlier target words,
-so the notebook also checks free writing on three held-back beginnings. A continuation
-included "the fox went back to the grass and fell asleep", but missed an opening word;
-another switched animals. These are visible learned phrases, not proof of story understanding.
-
-## 9. The starting numbers set the first moves
+## 8. The starting numbers set the first moves
 
 Before training, weights are just a grid of starting numbers. Two things go wrong if they are picked badly.
 
@@ -263,7 +172,7 @@ When a run will not learn or hits `NaN` on step one, check activation spread and
 
 **Memory line: different starts break the twins, width-aware sizes keep the signal from whispering or shouting, and normalization forgives a lot but not the output head.**
 
-## 10. Dropout makes practice harder on purpose
+## 9. Dropout makes practice harder on purpose
 
 A model with millions of numbers learning from a small text can memorize it. Dropout makes training a little harder: on every training pass, each number in a chosen place is switched to zero with a small chance `p`, and the survivors are scaled up by `1 / (1 - p)`. The model cannot rely on any one number, so it spreads what it knows around.
 
@@ -275,15 +184,16 @@ Three places carry it in the notebook's encoder-decoder, all set by one `dropout
 
 Dropout belongs to training only. `model.train()` turns it on and `model.eval()` turns it off, so scoring and writing must call `eval()`. `F.scaled_dot_product_attention` does not know about `eval()`, so the attention code passes `dropout_p` only while the module is training.
 
-The notebook compares three settings on the repeated-pattern animal stories without
-asserting that dropout must win. At epoch 16, no dropout reached held-back loss 0.350,
-against 0.456 for dropout `0.1` and 0.446 for `0.2`. All three curves were best at
-the last epoch, so this run has not demonstrated overfitting. Here, hiding signals
-mostly slowed learning. This narrow check does not choose a dropout value for natural books.
+The notebook compares three settings on the Wikipedia place paragraphs without
+asserting that dropout must win. With no dropout, held-back loss was best at epoch 7
+(4.150) and rose to 4.488 by epoch 10: the model began fitting the training paragraphs'
+details. Dropout `0.1` and `0.2` were still improving at epoch 10 (4.066 and 4.031).
+One run each cannot rank `0.1` against `0.2`, and this narrow check does not choose a
+dropout value for other text.
 
-**Memory line: dropout makes practice harder; whether that helps held-back writing is a question to measure.**
+**Memory line: dropout makes practice harder; here it delayed memorizing, and a held-back curve that turns upward tells you when it is needed.**
 
-## 11. RoPE tells places apart by turning
+## 10. RoPE tells places apart by turning
 
 A dot product sees what two vectors say, not where their words sat. Sections 1 to 6 of the notebook hand the toy blocks plain word rows and accept that; the encoder-decoder in Section 8 gets order from RoPE, which is torchtune's ready-made `RotaryPositionalEmbeddings`.
 
@@ -300,7 +210,7 @@ Only queries and keys are turned; values are not. In cross-attention, source and
 
 **Memory line: RoPE does not add a place label to a word. It turns query and key, so that scores carry the gap.**
 
-## 12. Model families reuse the block differently
+## 11. Model families reuse the block differently
 
 | Family | What it does | Attention rule | Why it fits |
 |---|---|---|---|
@@ -317,7 +227,7 @@ word-prediction loss must skip padded answers, and any average over words must e
 six real rows plus three zero rows divide by nine, shrinking the summary to two-thirds. Ignore padding by
 the mask, not by testing for zeros, since padded rows do not stay zero after learned layers.
 
-## 13. Practical failure modes
+## 12. Practical failure modes
 
 - **Confusing sentences with positions:** keep batch items separate when rearranging word and head axes.
 - **Averaging padding into a sentence summary:** select real token rows, even if padding happens to be zero.

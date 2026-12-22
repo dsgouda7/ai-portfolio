@@ -56,78 +56,93 @@ or in this stage folder; there is no need to change the working directory.
 
 ### Part 2 — The complete Transformer block
 
-Completes Part 1's attention with output mixing, a shared per-word FFN, normalization,
-and residual paths. A labelled-row check shows where each word's numbers go when words and heads
-swap axes, and a drawn figure shows why that swap comes before
-`Q @ K.transpose(-2, -1)`, then follows V blending back into joined slices.
-The pipeline image uses two sentences of width 8; the code uses one of width 16.
-A shape table connects them. Illustrated head roles and feature meanings are examples,
-not learned findings.
-
-Section 4 uses the one block for three jobs. 4.1 (decoder-only) follows six visible next-word questions
-through a plain block loop, reads every candidate score, tests how the correct-word penalty responds to
-one changed score, and checks backward feedback without pretending that weights have already been updated.
-4.2 (encoder-only) follows a news headline through column-wise averaging, raw category scores, softmax
-probabilities, cross-entropy, and feedback to the encoder; it uses original headlines and measured
-untrained outputs, not a classification benchmark, with a MAI diagram. 4.3 (encoder-decoder) shows
-cross-attention in the open: a writer's rows ask a reader's separate note rows, giving a writer-by-source weight table.
-The starting readout ideas come from IBM Skills
-Network's *Applying Transformers for Classification* lab, rewritten around this chapter's example.
-Section 5 explains two starting-weight problems in plain English: twin units that never differ, and
-signals that whisper or shout as layers add up a crowd of inputs. Diagrams carry the intuition;
-the only code is a short `__init__` example showing where Xavier-style initialization is called.
-Section 7 builds text windows and batches by hand;
-Section 8 uses the T5 tokenizer and `DataCollatorForSeq2Seq`, then trains the same small
-encoder-decoder from scratch on 320 original, repeated-pattern animal stories. It holds back
-whole story combinations, uses 224 weight updates, and compares untrained with trained writing
-on the first three held-back blocks. A measured CPU run reached 87.1% next-token accuracy
-and readable phrases, but still missed words and switched animals; this is narrow pattern
-learning, not story understanding. Section 7 keeps the public-domain book for its window-cutting
-walkthrough. Both text sources live in [corpus.py](lib/corpus.py); only the book needs downloading.
-Section 8 also compares dropout settings without assuming dropout wins, and uses torchtune's
-RoPE, not a second handwritten implementation. Only the tokenizer vocabulary is reused, not
-pretrained model weights.
+The parts every Transformer shares, and the three ways to wire them. It opens with a typical Transformer code layout
+(attention, feed-forward network, residual and normalization, layers, initialization, wiring) and follows that layout one
+piece at a time. Section 1 completes Part 1's attention with a labelled-row check that shows where each word's numbers
+go when words and heads swap axes, and a drawn figure shows why that swap comes before `Q @ K.transpose(-2, -1)`, then
+follows V blending back into joined slices; 1.1 explains how RoPE turns pairs of query and key numbers with place. The
+pipeline image uses two sentences of width 8; the code uses one of width 16, and a shape table connects them. Illustrated
+head roles and feature meanings are examples, not learned findings. Section 2 adds the shared per-word FFN, Section 3
+the residual paths, normalization and dropout, and Section 4 rewrites the same pieces the way real code writes them (one
+attention class for both self- and cross-attention, `FeedForward`, `EncoderLayer`, `DecoderLayer`). Section 5 explains
+two starting-weight problems in plain English: twin units that never differ, and signals that whisper or shout as layers
+add up a crowd of inputs. Diagrams carry the intuition; the only code is a short `__init__` example showing where
+Xavier-style initialization is called. Section 6 shows who may look at whom in each wiring, and 6.1 maps the three jobs
+to the notebooks that build them. Nothing family-specific is trained here: the headline classifier and the masked-word
+preview live in Part 3, the next-word loss in Part 4, and cross-attention and the Wikipedia writer in Part 5.
 
 The notebook's code cells hold only learning code: no plotting. Its charts (attention heads,
-LayerNorm, the block's corrections, the residual test, the wiring masks, the dropout curves) are saved
+LayerNorm, the block's corrections, the residual test, the wiring masks) are saved
 images in [images/](images/), drawn by [make_part2_figures.py](scripts/make_part2_figures.py) from the
-notebook's own cells, so they always show its real numbers. Rerun it from this folder with
+notebooks' own cells, so they always show their real numbers. Rerun it from this folder with
 `python scripts/make_part2_figures.py`; add `--with-dropout-curve` to repeat the dropout training (a few minutes).
-Section 1's closing RoPE subsection (how pairs of query and key numbers turn with place, and why a score keeps only the
-gap) is drawn the same way by [make_rope_figures.py](scripts/make_rope_figures.py), which runs torchtune's own
-`RotaryPositionalEmbeddings` on a 16-number head. Sections 1 to 6 use plain word rows with no position signal.
+Section 1.1 is drawn the same way by [make_rope_figures.py](scripts/make_rope_figures.py), which runs torchtune's own
+`RotaryPositionalEmbeddings` on a 16-number head. Sections 1 to 3 use plain word rows with no position signal.
 [Notebook](02-complete-transformer-block.ipynb) · [Theory notes](notes/02-complete-transformer-block-theory.md)
 
-### Part 3 — One growing page, the decoder-only model
+### Part 3 — Encoder-only models: learn by filling blanks first
 
-Takes Part 2's reader away and keeps the writer. Shows that a model reading its own page can
-cheat unless later words are hidden, measures that against the lowest loss an honest guesser
+The reader. Section 1 follows a news headline through column-wise averaging, raw category scores, softmax
+probabilities, cross-entropy, and feedback to the encoder; it uses original headlines and measured untrained outputs,
+not a classification benchmark, with a MAI diagram. That classifier learned from a known label for every lesson, which is
+not how real encoder-only models start, and 1.5 previews the real way: hide words behind `[MASK]` and grade only the hidden
+position. The rest of Part 3 begins with the cost of needing labels: an encoder trained from random numbers on a few labeled
+Wikipedia place paragraphs. It then hides words, grades only the hidden positions, pretrains by guessing them
+on unlabeled text, reads real guesses, and tests that the encoder uses words on both sides of a blank. Finally it swaps the
+guessing layer for a category layer and compares the same few labels from random numbers and from the pretrained encoder.
+In the measured toy run the pretrained encoder with one label per kind matched what random numbers needed five to reach; the
+edge was gone by 25. The starting readout ideas come from IBM Skills Network's *Applying Transformers for Classification*
+lab, rewritten around this chapter's example. It comes first among the three families because an encoder needs no
+visibility rule: every word sees every word. Part 4 then takes the reader away and asks what rule the writer needs.
+[Notebook](03-encoder-only-masked-language-model.ipynb) · [Theory notes](notes/03-encoder-only-masked-language-model-theory.md)
+
+### Part 4 — One growing page, the decoder-only model
+
+Where Part 3 kept the reader, this part takes it away and keeps the writer. Section 1 follows six visible next-word
+questions through a plain block loop, reads every candidate score, tests how the correct-word penalty responds to
+one changed score, and checks backward feedback without pretending that weights have already been updated. Then it shows
+that a model reading its own page can cheat unless later words are hidden (including a check against PyTorch's
+`generate_square_subsequent_mask`), measures that against the lowest loss an honest guesser
 could reach, pads batches safely, writes one word at a time (greedy, temperature, top-k), and
 ends with the cost of re-reading the page for every new word.
 The padding check distinguishes causal visibility, padded-key visibility, and ignored loss targets rather than treating them as one mask.
-[Notebook](03-decoder-only-language-model.ipynb) · [Theory notes](notes/03-decoder-only-language-model-theory.md)
+[Notebook](04-decoder-only-language-model.ipynb) · [Theory notes](notes/04-decoder-only-language-model-theory.md)
 
-### Part 4 — Does the writer use its source?
+### Part 5 — Does the writer use its source?
 
-Reuses Part 2's encoder-decoder on a reversal job where the source decides every answer.
+Section 1 shows cross-attention in the open: a writer's rows ask a reader's separate note rows, giving a writer-by-source
+weight table. Section 2 builds text windows and batches by hand; Section 3 uses the T5 tokenizer and
+`DataCollatorForSeq2Seq`, then trains a small encoder-decoder from scratch on about 960 short opening paragraphs of
+Wikipedia place articles. It holds back whole articles, uses 348 weight updates (about 80 seconds on a four-thread CPU),
+and compares untrained with trained writing on the first three held-back blocks. A measured run
+reached 43.3% next-token accuracy and wrote the articles' sentence frame, but invented the facts
+(for example a different state than the beginning named); this is narrow style learning, not
+knowledge. Section 2 keeps the public-domain book for its window-cutting walkthrough. Both text
+sources are fetched once into the git-ignored `data/` folder by [corpus.py](lib/corpus.py); the
+Wikipedia text is used under CC BY-SA 4.0 and is not redistributed here. Section 3 also compares dropout settings:
+without dropout the held-back loss turned upward after epoch 7, while dropout 0.1 and 0.2 were still improving at epoch 10.
+It uses torchtune's RoPE, not a second handwritten implementation. Only the tokenizer vocabulary is reused, not
+pretrained model weights.
+
+Sections 4 to 10 then ask whether the writer really uses its source, on a reversal job where the source decides every answer.
 Tests the writer with somebody else's source, compares a row per source word with one
 averaged note, scores practice against writing, and reads the cross-attention table.
 A tiny order-collision check separates averaging raw word rows plus position patterns from averaging the reader's already contextual rows.
-[Notebook](04-encoder-decoder-and-cross-attention.ipynb) · [Theory notes](notes/04-encoder-decoder-and-cross-attention-theory.md)
+[Notebook](05-encoder-decoder-and-cross-attention.ipynb) · [Theory notes](notes/05-encoder-decoder-and-cross-attention-theory.md)
 
-### Part 5 — Inside a modern decoder-only LLM
+### Part 6 — Inside a modern decoder-only LLM
 
 Looks at the block changes in current LLMs that improve scaling, long context, and
 memory use, while next-word prediction stays exactly the same. It also builds the
-KV cache that answers Part 3's re-reading complaint.
+KV cache that answers Part 4's re-reading complaint.
 The cache explanation contrasts full-page square scores with the one-query-by-prefix rectangle and explains why visibility must use real token positions.
-[Notebook](05-modern-decoder-only-llm.ipynb) · [Theory notes](notes/05-modern-decoder-only-llm-theory.md)
+[Notebook](06-modern-decoder-only-llm.ipynb) · [Theory notes](notes/06-modern-decoder-only-llm-theory.md)
 
 ## Quick revision notes
 
 A complete Transformer encoder-decoder in short, copyable code, using list reversal
 (`7 3 4` becomes `4 3 7`) to show why the writer keeps every source note open.
-[Transformer encoder-decoder](notes/04-minimal-transformer-encoder-decoder-notes.md)
+[Transformer encoder-decoder](notes/05-minimal-transformer-encoder-decoder-notes.md)
 
 ## Optional route
 
@@ -151,23 +166,24 @@ The handwritten theory notes and quick revision notes listed above.
 
 ## Reader map: what changes in each Part
 
-**Coming from Stage 03:** If you already know how one component reads a source and another writes a target, the [model-evolution route](../03-language-model-foundations/03-language-models/README.md) is your bridge into this track. Keep those reader/writer roles; Part 4 opens their insides and replaces recurrent updates with Transformer blocks. Standalone readers still get the complete explanation of every new mechanism here.
+**Coming from Stage 03:** If you already know how one component reads a source and another writes a target, the [model-evolution route](../03-language-model-foundations/03-language-models/README.md) is your bridge into this track. Keep those reader/writer roles; Part 5 opens their insides and replaces recurrent updates with Transformer blocks. Standalone readers still get the complete explanation of every new mechanism here.
 
 | Part | The question it answers | Familiarity signpost |
 |---|---|---|
 | 1 | How can words gather context, notice position, and use different mixing weights at once? | **New mechanism:** attention, position, and the move from one head to several; Stage 03 embedding rows are deliberate reuse. |
-| 2 | How do several lookups and private token refinements become one trainable block? | **New mechanism:** complete block; attention is deliberate reuse. |
-| 3 | How can one stack learn to continue text without seeing the word it is guessing? | **Deliberate reuse:** Part 2's layers without the reader, and shifted lessons; **new mechanism:** the causal rule, shown by a cheating experiment and an honest-loss floor. |
-| 4 | Does a writer really use the separate source it can look at? | **Deliberate reuse:** Part 2's encoder-decoder; **new evidence:** wrong-source and one-note tests, practice versus writing, and the cross-attention table. |
-| 5 | What changes inside a modern block while next-token prediction stays the same? | **New refinements** plus **deliberate reuse** of Part 1 position and Part 3 generation; a KV cache answers Part 3's re-reading complaint. |
+| 2 | How do several lookups and private token refinements become one trainable block, and how is that block wired? | **New mechanism:** complete block and the three wirings; attention is deliberate reuse. |
+| 3 | Where do an encoder's labels come from, and what does learning without them buy? | **Deliberate reuse:** Part 2's reader layers; **new mechanism:** the average-then-classify recipe, masked-word pretraining, graded only at hidden positions, then a head swap, measured against training from random numbers. |
+| 4 | How can one stack learn to continue text without seeing the word it is guessing? | **Deliberate reuse:** Part 2's layers without the reader; **new mechanism:** the next-word loss with shifted lessons, the causal rule, shown by a cheating experiment and an honest-loss floor. |
+| 5 | Does a writer really use the separate source it can look at? | **Deliberate reuse:** Part 2's encoder and decoder layers; **new mechanism:** cross-attention, text windows and a from-scratch Wikipedia writer; **new evidence:** wrong-source and one-note tests, practice versus writing, and the cross-attention table. |
+| 6 | What changes inside a modern block while next-token prediction stays the same? | **New refinements** plus **deliberate reuse** of Part 1 position and Part 4 generation; a KV cache answers Part 4's re-reading complaint. |
 
-![Five cards show how attention leads to blocks, causal writing, separate source memory, and modern refinements. Labels distinguish new work from deliberate reuse.](images/04-reader-map.png)
+![Six cards show the route: attention, the block, the reader that learns by filling blanks, the writer on one growing page, the reader and writer together, and the modern block. Colors distinguish new mechanisms from deliberate reuse.](images/04-reader-map.png)
 *You can distinguish familiar foundations from each new Transformer mechanism.*
 
 
 ### History versus why we teach it now
 
-Attention predates Transformers: recurrent reader/writer models already used it to look back at source positions. The original Transformer was encoder-decoder. We teach decoder-only first because one growing sequence makes the visibility rule easier to isolate before adding separate source memory. That is a dependency choice, not a historical timeline. Sequence-to-sequence, or *seq2seq*, names a task family: read one sequence and write another. It is not a synonym for Transformer; recurrent models can perform that task too.
+Attention predates Transformers: recurrent reader/writer models already used it to look back at source positions. The original Transformer was encoder-decoder. We teach the encoder-only reader first because it needs no visibility rule: every word sees every word. The decoder-only writer comes next because one growing sequence makes the causal rule easy to isolate before separate source memory is added, and the encoder-decoder comes after both because it combines them. That is a dependency choice, not a historical timeline. Sequence-to-sequence, or *seq2seq*, names a task family: read one sequence and write another. It is not a synonym for Transformer; recurrent models can perform that task too.
 
 ## The Learning Spine
 
@@ -206,9 +222,10 @@ point for those mechanics.
 |---|---|---|---|
 | [1. Attention, Position, and RoPE](01-attention-and-position.ipynb) · [Theory](notes/01-attention-and-position-theory.md) | Let token positions retrieve useful context | Minimal attention, permutation failure, additive position, RoPE, Q/K/V, scaling, and independent heads | Shows why one shared mixing choice can trade off clues and how separate lookups change that |
 | [2. The Complete Transformer Block](02-complete-transformer-block.ipynb) · [Theory](notes/02-complete-transformer-block-theory.md) | Build one reusable shape-preserving unit | Reuse multi-head attention; add FFN, normalization, residuals, logits, loss, and backpropagation | Shared foundation for every Transformer family |
-| [3. Decoder-Only Language Model](03-decoder-only-language-model.ipynb) · [Handwritten Theory](notes/03-decoder-only-language-model-theory.md) | Remove the reader and let one page continue itself | Shifted lessons, the lowest honest loss, the causal rule on versus off, right padding, and greedy and sampled writing | Cheating drives the loss far below what an honest guesser can reach; honest training settles on it |
-| [4. Encoder-Decoder and Cross-Attention](04-encoder-decoder-and-cross-attention.ipynb) · [Handwritten Theory](notes/04-encoder-decoder-and-cross-attention-theory.md) | Check that a writer really uses a separate source | A reversal job, a wrong-source test, a row per source word versus one averaged note, practice versus writing, and the cross-attention table | A swapped source drops accuracy to guessing; the cross-attention table mirrors the source |
-| [5. Modern Decoder-Only LLM](05-modern-decoder-only-llm.ipynb) · [Theory](notes/05-modern-decoder-only-llm-theory.md) | Keep next-token prediction but improve the block | RMSNorm, RoPE, grouped-query attention, SwiGLU, and a KV cache | Better training and inference trade-offs at current LLM scale |
+| [3. Encoder-Only Models](03-encoder-only-masked-language-model.ipynb) · [Theory](notes/03-encoder-only-masked-language-model-theory.md) | Teach a reader from unlabeled text, then specialize it with few labels | Few-label baseline, masked-word pretraining with a hidden-positions-only loss, real guesses, the both-sides test, the head swap | The pretrained encoder with one label per kind matched random-start training with five; the edge vanished at 25 |
+| [4. Decoder-Only Language Model](04-decoder-only-language-model.ipynb) · [Handwritten Theory](notes/04-decoder-only-language-model-theory.md) | Remove the reader and let one page continue itself | Shifted lessons, the lowest honest loss, the causal rule on versus off, right padding, and greedy and sampled writing | Cheating drives the loss far below what an honest guesser can reach; honest training settles on it |
+| [5. Encoder-Decoder and Cross-Attention](05-encoder-decoder-and-cross-attention.ipynb) · [Handwritten Theory](notes/05-encoder-decoder-and-cross-attention-theory.md) | Check that a writer really uses a separate source | A reversal job, a wrong-source test, a row per source word versus one averaged note, practice versus writing, and the cross-attention table | A swapped source drops accuracy to guessing; the cross-attention table mirrors the source |
+| [6. Modern Decoder-Only LLM](06-modern-decoder-only-llm.ipynb) · [Theory](notes/06-modern-decoder-only-llm-theory.md) | Keep next-token prediction but improve the block | RMSNorm, RoPE, grouped-query attention, SwiGLU, and a KV cache | Better training and inference trade-offs at current LLM scale |
 
 ## Architecture Choice in One View
 
@@ -234,7 +251,9 @@ This table isolates the information-moving steps. The residual paths that carry 
 *The writer with a separate source has one extra place to look: cross-attention.*
 
 
-Stage 04 ends with a complete modern decoder-only architecture. Continue to
+Stage 04 follows three model families from one block, in this order. **Reader (encoder-only):** Part 3. **Writer
+(decoder-only):** Part 4, with its modern form in Part 6. **Reader then writer (encoder-decoder):** Part 5. The route ends
+with a complete modern decoder-only architecture. Continue to
 [Stage 05 · LLM Training](../05-llm-training/README.md) to build its pretraining data contract,
 train from random weights, and package resumable evidence.
 
@@ -248,6 +267,7 @@ sentence saying whether that evidence supports the bounded claim.
 |---|---|---|
 | 1 | [`01-attention-and-position.ipynb`](01-attention-and-position.ipynb), **“Chapter 1 Checkpoint”**: change only the minimal-attention query from `cat` to `mat`; measure the strongest non-self route | changing the query changes contextual routing |
 | 2 | [`02-complete-transformer-block.ipynb`](02-complete-transformer-block.ipynb), **“Chapter 2 Checkpoint”**: change only `NUM_HEADS` from `4` to `2`; measure head width and score-table shape | head count repartitions a fixed model width |
-| 3 | [`03-decoder-only-language-model.ipynb`](03-decoder-only-language-model.ipynb), **“Chapter 3 Checkpoint”**: change only `ANIMALS` to `["cat"] * 2 + ["dog"] * 2`; measure the floor | the floor measures how unpredictable the text is, not how good the model is |
-| 4 | [`04-encoder-decoder-and-cross-attention.ipynb`](04-encoder-decoder-and-cross-attention.ipynb), **“Chapter 4 Checkpoint”**: change only `ONE_NOTE_EPOCHS` from `12` to `36`; measure whole-answer accuracy | more training alone may not let one averaged note match a row per source word |
-| 5 | [`05-modern-decoder-only-llm.ipynb`](05-modern-decoder-only-llm.ipynb), **GQA “Your turn”**: change only `trial_kv_heads` among `1, 2, 4, 8`; measure cache elements | fewer KV heads reduce cache state while query-head count stays fixed |
+| 3 | [`03-encoder-only-masked-language-model.ipynb`](03-encoder-only-masked-language-model.ipynb), **Section 3.2 “Your turn”**: change only `PRETRAIN_STEPS` from `1500` to `300`; measure the one-label accuracy | less pretraining shrinks the edge over a random start, but does not remove it |
+| 4 | [`04-decoder-only-language-model.ipynb`](04-decoder-only-language-model.ipynb), **“Chapter 4 Checkpoint”**: change only `ANIMALS` to `["cat"] * 2 + ["dog"] * 2`; measure the floor | the floor measures how unpredictable the text is, not how good the model is |
+| 5 | [`05-encoder-decoder-and-cross-attention.ipynb`](05-encoder-decoder-and-cross-attention.ipynb), **“Chapter 5 Checkpoint”**: change only `ONE_NOTE_EPOCHS` from `12` to `36`; measure whole-answer accuracy | more training alone may not let one averaged note match a row per source word |
+| 6 | [`06-modern-decoder-only-llm.ipynb`](06-modern-decoder-only-llm.ipynb), **GQA “Your turn”**: change only `trial_kv_heads` among `1, 2, 4, 8`; measure cache elements | fewer KV heads reduce cache state while query-head count stays fixed |

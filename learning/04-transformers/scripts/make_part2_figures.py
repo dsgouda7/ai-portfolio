@@ -7,7 +7,7 @@ Run from anywhere:
 notebook's compute cells (looked up by cell id) and draws what they produced, so every
 figure shows the notebook's real numbers and none is retyped by hand.
 
-The dropout curve repeats the notebook's training runs (several minutes) and needs the
+The dropout curve repeats the training runs of 05-encoder-decoder-and-cross-attention.ipynb (several minutes) and needs the
 corpus and tokenizer the notebook uses, so it only runs with --with-dropout-curve.
 If you rename or split a notebook cell below, update the ids in FAST_CELLS / CURVE_CELLS.
 """
@@ -32,6 +32,8 @@ from matplotlib.patches import Rectangle
 
 LESSON = Path(__file__).resolve().parents[1]
 NOTEBOOK = LESSON / "02-complete-transformer-block.ipynb"
+# The dropout comparison lives with the encoder-decoder, so cells are looked up in both notebooks.
+NOTEBOOKS = [NOTEBOOK, LESSON / "05-encoder-decoder-and-cross-attention.ipynb"]
 
 # Setup, the labelled-slot split, the attention module, the FFN, LayerNorm, the block, the residual test and the wiring masks.
 FAST_CELLS = ["fecd2672", "layout-labelled-rows-compute", "0850d7a5", "b38fafc9", "f81edb6b", "3e263a18",
@@ -43,8 +45,10 @@ CURVE_CELLS = ["fecd2672", "short-data", "short-block", "short-ffn", "short-enco
 
 def run_cells(names):
     """Execute the named notebook code cells in one shared namespace and return it."""
-    notebook = json.loads(NOTEBOOK.read_text(encoding="utf-8"))
-    cells = {cell["id"]: "".join(cell["source"]) for cell in notebook["cells"] if cell["cell_type"] == "code"}
+    cells = {}
+    for path in NOTEBOOKS:
+        notebook = json.loads(path.read_text(encoding="utf-8"))
+        cells.update({cell["id"]: "".join(cell["source"]) for cell in notebook["cells"] if cell["cell_type"] == "code"})
     state = {"__vsc_ipynb_file__": str(NOTEBOOK)}
     with contextlib.redirect_stdout(io.StringIO()):
         for name in names:

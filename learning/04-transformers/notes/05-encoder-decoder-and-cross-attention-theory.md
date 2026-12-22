@@ -1,6 +1,36 @@
 # Does the Writer Use Its Source? Handwritten Theory Notes
 
-**Plain-English starting point:** In Part 2, a writer could look at every word of a separate source. When we trained it on a book its loss fell, but that does not say it used the source. This chapter builds a job where the source decides every answer, so we can tell.
+**Plain-English starting point:** In Section 3, a writer could look at every word of a separate source. When we trained it on Wikipedia paragraphs its loss fell, but that does not say it used the source. This chapter builds a job where the source decides every answer, so we can tell.
+
+## Starting point: read a source, then write a target
+
+An encoder-decoder uses both ideas. The encoder reads the source with no mask and keeps
+one note row per source word; it is not averaged, because the writer needs the detail.
+The decoder writes like the decoder-only model, with one added sub-layer, cross-attention:
+queries come from the words being written, and keys and values come from the encoder's notes.
+The score table is `(writer words, source words)`, a rectangle whenever the two lengths differ (the notebook's toy has three of each, so it is square),
+and each row of weights adds to 1. After the blend, the decoder's feed-forward network, scoring
+head and next-word loss work as in the decoder-only case, now on the target.
+The notebook's Section 1 builds this table in the open with one head; Section 3 builds the real decoder layer.
+
+
+### Make the writing challenge narrow enough to see learning
+
+A novel has too many rare words and sentence shapes to learn in a few minutes on a CPU.
+Section 3 instead trains on about 960 real Wikipedia place articles, using only each
+article's short opening paragraph: "Belfast is an unincorporated community in Highland
+County, in the U.S. state of Ohio." Every article is a different place, but they share a
+sentence frame, so the model meets that frame many times. Whole articles are held back
+before tokenizing. The model still starts from scratch; T5 supplies a vocabulary, not weights.
+
+In a measured run, 348 updates lowered held-back loss from 10.383 to 4.009 and raised
+next-token accuracy from 0% to 43.3%. Scoring supplies the correct earlier target words,
+so the notebook also checks free writing on three held-back beginnings. The trained writer
+produced the frame ("is an unincorporated community in southern U.S. state of Missouri.
+The community is located on ... Route J") while the untrained writer produced unrelated
+pieces. It also named Missouri for an Indiana beginning and invented a route: it learned
+how these paragraphs sound, not facts about places. Do not trust any fact it writes.
+
 
 ## 1. A job with one right answer
 
@@ -17,7 +47,7 @@ The source has 6 words and the answer has 7 slots (six words and `<EOS>`), so th
 
 **Memory line: give the writer a job only the source can solve.**
 
-## 2. The same layers as Part 2
+## 2. The same layers as Part 2 (Section 6)
 
 A reader looks at every source word in both directions and makes a **memory**: one row per source word. A writer does three things in order: look back at the words it has written, read the source through cross-attention, then think about each word on its own. Cross-attention is attention with the questions coming from the writer and the labels and deliveries coming from the memory.
 

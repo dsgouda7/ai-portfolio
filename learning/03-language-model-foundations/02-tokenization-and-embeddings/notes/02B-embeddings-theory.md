@@ -155,7 +155,7 @@ while meaning opposite things. Nearby rows are clues, not replacement rules.
 **Next complaint:** we wrote every practice card by hand. [03A](../../03-language-models/03A-training-skeleton-and-word-objectives.ipynb)
 lets ordinary stories write them: CBOW hides a word and guesses it from its
 neighbours. Batching sentences of different lengths, and keeping blank padding
-seats out of the score, waits for [Stage 04 Part 3](../../../04-transformers/03-decoder-only-language-model.ipynb), where batches first need it.
+seats out of the score, waits for [Stage 04 Part 4](../../../04-transformers/04-decoder-only-language-model.ipynb), where batches first need it.
 
 **Remember:** an ID picks a row; the row's numbers improve only because a model
 uses them to guess, and the guessing job decides which words end up alike.

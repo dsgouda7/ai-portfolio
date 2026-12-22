@@ -2,6 +2,51 @@
 
 **Plain-English starting point:** Part 2's writer had a separate reader. Take the reader away and the writer is left with one page: the words so far. It is graded on the next word of that same page, so the answer is sitting in its own input. Everything in this chapter is about keeping the model honest about that.
 
+## Starting point: guess the next word
+
+For language modeling, a vocabulary head maps every final token vector to one score per vocabulary item:
+
+```text
+hidden states    (B, S, D)
+vocabulary head
+logits           (B, S, V)
+```
+
+Logits are unnormalized scores. Softmax can turn one position's logits into a probability distribution, but cross-entropy loss should receive raw logits for numerical stability.
+
+In decoder training, position `i` predicts token `i + 1`. Shifted inputs and targets create many lessons from one sequence:
+
+```text
+input:   <BOS> the cat sat on  the
+target:  the   cat sat on  the mat
+```
+
+A causal mask prevents each input position from reading later answer tokens while all positions are scored in parallel.
+
+
+### One loss trains the complete path
+
+Cross-entropy loss becomes large when the model assigns little probability to the actual next token. Backpropagation follows every operation that contributed to those logits:
+
+The notebook grades each of the six next-word questions separately, then averages
+their penalties. Raising only `mat`'s score for the last question lowers that
+question's penalty and leaves the other five unchanged. This is a hand-made control,
+not training: it shows what the loss rewards before an optimizer changes anything.
+
+```text
+loss
+-> vocabulary head
+-> final normalization
+-> FFNs
+-> attention output and Q/K/V projections
+-> token embeddings
+```
+
+The notebook verifies non-zero gradients at the embedding table, an attention query projection, an FFN expansion, and the output head after one backward pass. It also checks that the head's weights are unchanged: backward records feedback; an optimizer step must apply it.
+
+Backpropagation is a training-time credit-assignment process. It is not another layer used during generation. The forward path predicts; the backward path computes how learned parameters should change.
+
+
 ## 1. Take the reader away
 
 A Part 2 decoder layer had three steps: look back at the words written so far, look at the reader's notes about a source, then think about each word on its own. With nothing separate to read, the middle step has nothing to do. A decoder-only layer keeps two steps: causal self-attention, then the feed-forward network.
@@ -77,7 +122,7 @@ Greedy writing from `the` gave `the cat sat on the mat`. After `the cat`, counti
 
 ## 6. The cost of one word at a time
 
-Every pass hands the model the whole page, and the earlier rows were already worked out the pass before. Writing 6 tokens processed 27 positions when only 7 needed work. The cure is to keep each layer's keys and values for earlier words, a KV cache, built in Part 5.
+Every pass hands the model the whole page, and the earlier rows were already worked out the pass before. Writing 6 tokens processed 27 positions when only 7 needed work. The cure is to keep each layer's keys and values for earlier words, a KV cache, built in Part 6.
 
 ## What can go wrong
 

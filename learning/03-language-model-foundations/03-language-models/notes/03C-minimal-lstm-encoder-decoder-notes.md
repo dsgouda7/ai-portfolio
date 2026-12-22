@@ -350,5 +350,5 @@ limit:    the whole source must fit through one (h, c)
 
 **See also:** [text to batches](03C-minimal-tokens-embeddings-batches-notes.md)
 for tokens, embeddings and padding;
-[Transformer encoder-decoder](../../../04-transformers/notes/04-minimal-transformer-encoder-decoder-notes.md)
+[Transformer encoder-decoder](../../../04-transformers/notes/05-minimal-transformer-encoder-decoder-notes.md)
 for the writer that looks back.

@@ -111,7 +111,7 @@ Weight tying saves a second large vocabulary matrix and keeps input/output token
 
 ## 7. A KV Cache Stops the Re-Reading
 
-Part 3 ended with a complaint: to write one new word, the model re-read the whole page. But for a word already on the page, its keys and values never change. The causal rule hides later words from it, and RoPE rotated its key by its own position. So keep them. A new word adds its own query, key and value; its key and value join the saved ones, and its query reads them all.
+Part 4 ended with a complaint: to write one new word, the model re-read the whole page. But for a word already on the page, its keys and values never change. The causal rule hides later words from it, and RoPE rotated its key by its own position. So keep them. A new word adds its own query, key and value; its key and value join the saved ones, and its query reads them all.
 
 Two details make the cache correct, not just fast:
 

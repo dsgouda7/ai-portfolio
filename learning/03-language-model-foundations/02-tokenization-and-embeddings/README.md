@@ -47,7 +47,7 @@ embedding table on six supplied practice cards. It explains why a table can't be
 rows end up pointing the same way while answer-only rows never move, leading into CBOW in 03A.
 It closes with the ingredient-and-dish picture: `bark` has one stored row, and later
 layers add the meaning each sentence needs. Padding is
-left to Stage 04 Part 3, where batches first need it.
+left to Stage 04 Part 4, where batches first need it.
 [Notebook](02B-embeddings.ipynb) · [Theory notes](notes/02B-embeddings-theory.md)
 
 ## Follow the embedding thread without backtracking

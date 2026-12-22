@@ -21,7 +21,7 @@ Read only the references needed for the task:
 - Historical GenAI notebook patterns: [archived authoring guide](../../../archive/learning-migrations/genai-authoring-guide.md)
 - Mechanistic gold standard: [attention, position, and RoPE](../../../learning/04-transformers/01-attention-and-position.ipynb)
 - Complete-block continuation: [the complete Transformer block](../../../learning/04-transformers/02-complete-transformer-block.ipynb)
-- Modern architecture continuation: [modern decoder-only LLM](../../../learning/04-transformers/05-modern-decoder-only-llm.ipynb)
+- Modern architecture continuation: [modern decoder-only LLM](../../../learning/04-transformers/06-modern-decoder-only-llm.ipynb)
 - Data-lineage continuation: [pretraining data pipeline](../../../learning/05-llm-training/01-pretraining-data-pipeline.ipynb)
 - Training-lifecycle continuation: [pretrain a base model](../../../learning/05-llm-training/03-pretrain-a-base-model-lab.ipynb)
 - Theory-note style: [Transformer block theory notes](../../../learning/04-transformers/notes/02-complete-transformer-block-theory.md)
