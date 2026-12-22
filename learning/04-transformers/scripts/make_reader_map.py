@@ -22,11 +22,11 @@ ORANGE, GREEN = "#e8710a", "#2e9e3f"
 
 # part number, what the Part is about, tag, main colour, stripe colour, caption under the card
 CARDS = [
-    (1, "tokens look at\ntokens + position", "new", ORANGE, None, "the cat sat on the mat"),
-    (2, "one reusable block,\nthree jobs", "new", ORANGE, None, "the cat sat on the mat"),
-    (3, "reader: fill blanks,\nthen specialize\n(encoder-only)", "new + reuse", ORANGE, GREEN, "place paragraphs,\nhidden words"),
+    (1, "tokens look at\ntokens, then learn\nwhere they stand", "new", ORANGE, None, "the cat sat on the mat"),
+    (2, "the shared parts and\nthe three wirings", "new", ORANGE, None, "the cat sat on the mat"),
+    (3, "reader: fill blanks,\nthen specialize\n(encoder-only)", "new + reuse", ORANGE, GREEN, "headlines, then place\nparagraphs"),
     (4, "writer: one growing\npage (decoder-only)", "new + reuse", ORANGE, GREEN, "write the next word"),
-    (5, "reader + writer\n(encoder-decoder)", "reuse + new", GREEN, ORANGE, "reverse six\nrandom words"),
+    (5, "reader + writer\n(encoder-decoder)", "reuse + new", GREEN, ORANGE, "Wikipedia writer,\nthen reverse words"),
     (6, "modern block for\nthe writer", "refine + reuse", GREEN, None, "KV cache"),
 ]
 

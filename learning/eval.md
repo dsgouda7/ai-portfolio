@@ -424,7 +424,7 @@ The next two entries retain the original section reviews from before consolidati
 
 ##### `02-attention-and-position.ipynb` — novice 4/5, flow 4/5
 - **Covers / works well:** “Minimal Attention: Score, Normalize, Retrieve” gives an inspectable retrieval before the position failure; “Add Position Before Attention” and “The complaint points to RoPE” motivate the alternative without claiming sinusoidal position fails. “Before the dials: where the question and label come from” explains Q/K/V in plain language and correctly says values are not rotated.
-- **Issue [P2]:** The bridge’s full path introduces head split, masks, softmax and weighted values immediately before the dial preview, before Q/K/V are fully built in Section 4. The explicit preview signpost helps, but a one-line shape trace next to the pending `04-rope-in-real-path.png` would make the order easier to retain. The three pending image prompts are accurately marked, not broken embeds.
+- **Issue [P2]:** The bridge’s full path introduces head split, masks, softmax and weighted values immediately before the dial preview, before Q/K/V are fully built in Section 4. The explicit preview signpost helps, but a one-line shape trace next to the pending `01-rope-in-real-path.png` would make the order easier to retain. The three pending image prompts are accurately marked, not broken embeds.
 
 ##### `03-complete-transformer-block.ipynb` — novice 4/5, flow 4/5
 - **Covers / works well:** “The Challenge: Routing Is Not the Whole Computation” follows Part 2 naturally. Separate experiments show why multiple heads can keep incompatible routes, why FFNs add private per-token processing, and how residuals preserve a gradient route; “From Block Outputs to Predictions” reconnects the block to logits and loss.

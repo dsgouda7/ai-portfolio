@@ -1,6 +1,6 @@
 [
   {
-    "filename": "02-headline-features-to-loss-mai.png",
+    "filename": "03-headline-features-to-loss-mai.png",
     "width": 1536,
     "height": 1024,
     "semantic_anchor": "A news headline becomes contextual word features, a column-wise average, raw category scores, softmax probabilities, one correct-label loss, and backward feedback through the encoder and classifier.",

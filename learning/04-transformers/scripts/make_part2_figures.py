@@ -1,4 +1,4 @@
-"""Draw Part 2's figures from the notebook's own results.
+"""Draw Part 2's figures, plus the dropout curve that Part 5 shows, from the notebooks' own results.
 
 Run from anywhere:
     python scripts/make_part2_figures.py [--out IMAGE_DIR] [--with-dropout-curve]
@@ -203,14 +203,14 @@ def dropout_held_back_loss(state, out):
     axis.set_ylabel("held-back loss")
     axis.set_title("Same model, three dropout settings")
     axis.legend()
-    return save(figure, out, "02-dropout-held-back-loss.png")
+    return save(figure, out, "05-dropout-held-back-loss.png")
 
 
 FAST_FIGURES = [word_pair_tables, attention_head_weights, layernorm_before_after,
                 block_corrections, residual_gradient, who_may_look_at_whom]
 FIGURE_FILENAMES = ["02-word-pair-tables.png", "02-attention-head-weights.png",
                     "02-layernorm-before-after.png", "02-block-corrections.png", "02-residual-gradient.png",
-                    "02-who-may-look-at-whom.png", "02-dropout-held-back-loss.png"]
+                    "02-who-may-look-at-whom.png", "05-dropout-held-back-loss.png"]
 
 
 def main(out: Path = LESSON / "images", with_dropout_curve: bool = False) -> list[Path]:

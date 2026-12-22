@@ -4,7 +4,7 @@ Run from anywhere:
     python scripts/make_rope_figures.py [--out IMAGE_DIR]
 
 Part 2 reuses torchtune's RoPE instead of writing the rotation by hand. This script only
-shows what that ready-made part does: it feeds it real numbers (a head of 16, like Part 2's
+shows what that ready-made part does: it feeds it real numbers (a head of 16, like Part 5's
 encoder-decoder), then draws what comes out. Nothing here is retyped by hand.
 """
 
@@ -27,7 +27,7 @@ with contextlib.redirect_stderr(io.StringIO()):  # torchtune may print a harmles
 
 
 LESSON = Path(__file__).resolve().parents[1]
-HEAD_WIDTH = 16   # numbers per head in Part 2's encoder-decoder (d_model 64, 4 heads)
+HEAD_WIDTH = 16   # numbers per head in Part 5's encoder-decoder (d_model 64, 4 heads)
 PAIRS = HEAD_WIDTH // 2
 FIGURE_FILENAMES = ["02-rope-turns-pairs.png", "02-rope-dot-product-gap.png"]
 

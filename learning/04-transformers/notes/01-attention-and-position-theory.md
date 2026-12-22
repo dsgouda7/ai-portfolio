@@ -69,6 +69,18 @@ Nothing in a content-only query-key comparison says which row came first or how 
 
 ## 4. Additive position is the baseline fix
 
+### The obvious idea, and why it fails
+
+The first idea is to count: add 0, 1, 2, 3 ... to every number in a word's row. Three things go wrong. **The counter drowns the word:** word numbers live between about -1 and +1, so at position 5,000 `cat`'s row `[0.95, 0.75, 0.15, 0.10]` becomes `[5000.95, 5000.75, 5000.15, 5000.10]`, and numbers that large make training unstable. **Unseen lengths break it:** a model trained on 500 words has never met a counter of 800 (a table of learned position rows has the same limit). **The score reflects where, not how far:** the notebook scores `cat` then `sat`, one step apart, as 14.50 at positions 1, 2 and 4,016,014.50 at positions 1001, 1002. Nothing says the step from 1 to 2 equals the step from 1001 to 1002.
+
+### Waves, clock hands, and the gap
+
+A wave stays between -1 and +1 forever, so position 10,000 is no bigger than position 1. Give each position the sine and cosine of an angle that grows with position and the position signal never drowns the word and never leaves the range the model has seen. One wave repeats (the fastest pair here comes back after about 6 positions), so use several, like the hands of a clock: fast hands separate neighbours, slow hands separate places far apart. The slowest of eight hands repeats only after about 20,000 positions, so every position in a realistic document gets its own signature.
+
+The second gift is the gap. For one hand at angles `a` and `b`, `cos(a) * cos(b) + sin(a) * sin(b) = cos(a - b)`: multiplying two position rows and adding leaves only the **difference** of positions. In the notebook, positions (2, 3) and (1002, 1003) both score 7.4852, and (2, 7) and (1002, 1007) both score 6.1370, while a gap of 48 scores 2.5112. A counter cannot do this.
+
+### Adding the pattern to the words
+
 The original Transformer adds a fixed position pattern to each token vector before attention. Imagine several clock hands moving at different speeds. Their combined angles provide a distinct signature at every position.
 
 The two occurrences of `the` retrieve the same base embedding row, but receive different position patterns. They therefore enter the attention projections as different vectors.

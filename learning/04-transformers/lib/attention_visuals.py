@@ -119,6 +119,24 @@ def plot_additive_position(
     plt.show()
 
 
+def plot_counter_versus_waves(wave_table: Tensor, num_positions: int = 60) -> None:
+    """Left: a position counter grows without limit. Right: one fast and one slow wave pair stay in [-1, 1]."""
+    wave = _array(wave_table)[:num_positions]
+    places = np.arange(len(wave))
+    fig, axes = plt.subplots(1, 2, figsize=(11, 3.8))
+    axes[0].plot(places, places, color="#dc2626", lw=2, label="counter: 0, 1, 2, 3, ...")
+    axes[0].axhspan(-1, 1, color="#2563eb", alpha=0.25, label="where a word's numbers live (about -1 to 1)")
+    axes[0].set(title="Counter: the position drowns the word", xlabel="Position", ylabel="Number added")
+    axes[0].legend(loc="upper left", fontsize=8)
+    axes[1].plot(places, wave[:, 0], color="#d97706", lw=1.8, label="fast pair (first number)")
+    axes[1].plot(places, wave[:, 2], color="#2563eb", lw=1.8, label="slow pair (first number)")
+    axes[1].axhspan(-1, 1, color="#2563eb", alpha=0.08)
+    axes[1].set(title="Waves: always between -1 and 1", xlabel="Position", ylim=(-1.6, 1.6))
+    axes[1].legend(loc="upper right", fontsize=8)
+    plt.tight_layout()
+    plt.show()
+
+
 def plot_position_similarity(pure_similarity: Tensor, projected_similarity: Tensor) -> None:
     """Draw position-to-position similarity before and after mixing and projection."""
     fig, axes = plt.subplots(1, 2, figsize=(11, 4.4))

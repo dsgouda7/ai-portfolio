@@ -28,7 +28,11 @@ This track starts where that story left off: an average of word rows cannot tell
 ### Part 1 — Attention, position, and RoPE
 
 Lets each position pull useful information from the others, explains why finding a clue
-and delivering it use different views, then adds word order with position and RoPE.
+and delivering it use different views, then adds word order. Position is built up one failure at a time:
+counting words drowns them in big numbers, fails on unseen lengths and cannot see distance (Section 2.1);
+waves stay between -1 and +1 (2.2); clock hands that turn at different speeds give every position its own signature (2.3);
+and a dot product of two such rows keeps only the gap between the positions (2.4). That gap is what RoPE then
+keeps where a query meets a key (Sections 3 to 5).
 It closes the attention story by measuring the limitation of one shared set of mixing
 weights and running the same lookup in parallel: multi-head attention.
 Section 7 follows three steps: eight feature comparisons become one score per token pair;
@@ -45,6 +49,7 @@ The slice labels apply before learned output mixing, not to fixed semantic input
 Each idea has a `# Compute:` cell holding the mechanism (attention, position, RoPE, scaling)
 in plain loops and small functions, followed by a `# Draw:` cell that only calls the
 [plot and animation helpers](lib/attention_visuals.py). Basic Python is enough to read the Compute cells.
+The counter-versus-waves picture of Section 2.2 is drawn by `plot_counter_versus_waves` in the same file.
 Section 7's clean animations and slice-mixing helpers live in
 [attention_slices.py](lib/attention_slices.py), its hand-set toy numbers in
 [score_walkthrough.py](lib/score_walkthrough.py), and

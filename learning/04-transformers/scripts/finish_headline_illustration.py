@@ -16,7 +16,7 @@ LESSON = Path(__file__).resolve().parents[1]
 
 
 def main():
-    manifest = LESSON / "images" / "02-headline-classification-prompts.json"
+    manifest = LESSON / "images" / "03-headline-classification-prompts.json"
     entry, = json.loads(manifest.read_text(encoding="utf-8"))
     values = entry["measured_example"]
     path = manifest.parent / entry["filename"]

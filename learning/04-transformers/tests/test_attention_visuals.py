@@ -1016,7 +1016,7 @@ class ClassificationReadoutTests(unittest.TestCase):
 
     def test_illustration_values_match_the_default_untrained_headline_example(self):
         lesson = Path(__file__).resolve().parents[1]
-        entry, = json.loads((lesson / "images" / "02-headline-classification-prompts.json")
+        entry, = json.loads((lesson / "images" / "03-headline-classification-prompts.json")
                             .read_text(encoding="utf-8"))
         values = entry["measured_example"]
         state = self.state

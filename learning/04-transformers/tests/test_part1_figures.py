@@ -36,6 +36,7 @@ class Part1FigureTests(unittest.TestCase):
             (visuals.show_minimal_attention, TOKENS, 1, torch.randn(3), WEIGHTS[0], torch.randn(4)),
             (visuals.plot_permutation_attention, TOKENS, WEIGHTS, WEIGHTS, [2, 1, 0]),
             (visuals.plot_additive_position, TOKENS, torch.randn(3, 4), torch.randn(3, 4)),
+            (visuals.plot_counter_versus_waves, torch.randn(80, 4)),
             (visuals.plot_position_similarity, similarity, similarity),
             (visuals.plot_rope_dial, 1.5, 5),
             (visuals.plot_rope_storyboard, POSITIONS, SPEEDS, ANGLES),
