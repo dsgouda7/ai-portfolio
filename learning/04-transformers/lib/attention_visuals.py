@@ -13,6 +13,7 @@ from torch import Tensor
 
 
 def configure_plots() -> None:
+    """Set the shared figure resolution and background for the lesson's plots."""
     plt.rcParams.update({"figure.dpi": 110, "figure.facecolor": "white"})
 
 
@@ -33,6 +34,7 @@ def show_minimal_attention(
     tokens: Sequence[str], query_index: int, scores: Tensor,
     weights: Tensor, context_vector: Tensor,
 ) -> None:
+    """Draw the four attention steps as a storyboard, then as an animation."""
     score_values, weight_values, context_values = map(_array, (scores, weights, context_vector))
     features = [f"d{i}" for i in range(len(context_values))]
     query_token = tokens[query_index]
@@ -82,6 +84,7 @@ def plot_permutation_attention(
     tokens: Sequence[str], original_weights: Tensor,
     shuffled_weights: Tensor, permutation: Sequence[int],
 ) -> None:
+    """Draw the attention weights for the original and the shuffled word order."""
     shuffled_tokens = [tokens[int(index)] for index in permutation]
     fig, axes = plt.subplots(1, 2, figsize=(11, 4))
     sns.heatmap(_array(original_weights), ax=axes[0], cmap="Blues", vmin=0, vmax=1,
@@ -100,6 +103,7 @@ def plot_permutation_attention(
 def plot_additive_position(
     tokens: Sequence[str], position_table: Tensor, positioned_vectors: Tensor,
 ) -> None:
+    """Draw the position pattern and each word's row after adding it."""
     length, width = position_table.shape
     features = [f"d{i}" for i in range(width)]
     fig, axes = plt.subplots(1, 2, figsize=(11, 3.7))
@@ -116,6 +120,7 @@ def plot_additive_position(
 
 
 def plot_position_similarity(pure_similarity: Tensor, projected_similarity: Tensor) -> None:
+    """Draw position-to-position similarity before and after mixing and projection."""
     fig, axes = plt.subplots(1, 2, figsize=(11, 4.4))
     for axis, matrix, title in [
         (axes[0], pure_similarity, "Pure position pattern\nclean distance bands"),
@@ -142,6 +147,7 @@ def _draw_rope_dial(axis: Axes, angle: float) -> None:
 
 
 def plot_rope_dial(angle: float, position: int) -> None:
+    """Draw one RoPE dial (a single pair) turned to `angle` at `position`."""
     fig, axis = plt.subplots(figsize=(3.3, 3.3), subplot_kw={"aspect": "equal"})
     _draw_rope_dial(axis, angle)
     axis.set_title(f"Attempt 1: pair 0 at position {position}")
@@ -152,6 +158,7 @@ def plot_rope_dial(angle: float, position: int) -> None:
 def plot_rope_storyboard(
     positions: Sequence[int], speeds: Sequence[float], angles: Sequence[Sequence[float]],
 ) -> None:
+    """Draw every RoPE dial at several positions as a grid of snapshots."""
     angles = np.asarray(angles, dtype=float)
     fig, axes = plt.subplots(len(speeds), len(positions), figsize=(11, 7),
                              subplot_kw={"aspect": "equal"}, squeeze=False)
@@ -171,6 +178,7 @@ def plot_rope_storyboard(
 def animate_rope_dials(
     positions: Sequence[int], speeds: Sequence[float], angles: Sequence[Sequence[float]],
 ) -> None:
+    """Animate every RoPE dial turning as the token position grows."""
     angles = np.asarray(angles, dtype=float)
     fig, axes = plt.subplots(1, len(speeds), figsize=(10, 3.2),
                              subplot_kw={"aspect": "equal"}, squeeze=False)
@@ -214,6 +222,7 @@ def plot_turned_key_storyboard(
     word: str, positions: Sequence[int], original_vector,
     turned_by_position: Sequence, speeds: Sequence[float],
 ) -> None:
+    """Draw a word's key pair by pair at several positions, unturned versus turned."""
     original_pairs = _pairs(original_vector)
     rows, columns = len(original_pairs), len(positions)
     fig, axes = plt.subplots(rows, columns, figsize=(3.1 * columns, 3.2 * rows + 0.6),
@@ -236,6 +245,7 @@ def plot_turned_key_storyboard(
 def animate_turned_key(
     word: str, original_vector, turned_by_position: Sequence, speeds: Sequence[float],
 ) -> None:
+    """Animate a word's key turning at every position."""
     original_pairs = _pairs(original_vector)
     fig, axes = plt.subplots(1, len(original_pairs), figsize=(4.4 * len(original_pairs), 4.6),
                              subplot_kw={"aspect": "equal"}, squeeze=False)
@@ -260,6 +270,7 @@ def animate_turned_key(
 def plot_qkv_projections(
     tokens: Sequence[str], x: Tensor, queries: Tensor, keys: Tensor, values: Tensor,
 ) -> None:
+    """Draw the input rows and the Q, K and V spaces they are converted into."""
     fig, axes = plt.subplots(1, 4, figsize=(15, 3.7))
     for axis, matrix, title, color in [
         (axes[0], x, "Input geometry", "#6b7280"),
@@ -290,6 +301,7 @@ def plot_qkv_projections(
 
 
 def plot_rope_attention(tokens: Sequence[str], raw_weights: Tensor, rope_weights: Tensor) -> None:
+    """Draw attention weights without RoPE next to the weights with RoPE."""
     raw_values, rope_values = _array(raw_weights), _array(rope_weights)
     maximum = max(raw_values.max(), rope_values.max()).item()
     fig, axes = plt.subplots(1, 2, figsize=(11, 4.2))
