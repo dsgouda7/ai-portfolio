@@ -62,7 +62,7 @@ If swapping the source ruins the answer, the writer was using the source.
 
 **Memory line: swap the source and see if the skill goes with it.**
 
-## 4. Why keep a row for every source word?
+## 4. Why keep a word vector for every source word?
 
 A cheaper idea: average the memory into one note and hand the writer only that. We tried it, with the same training:
 

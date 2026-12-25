@@ -586,7 +586,7 @@ class ScoreScalingTests(unittest.TestCase):
     def test_stretched_cat_scores_match_the_numbers_quoted_in_the_lesson(self):
         state = {"torch": torch, "math": math, "np": np}
         with redirect_stdout(io.StringIO()):
-            for name in ["9d9bfffd", "3ac80c5d", "5ec7ec88"]:
+            for name in ["9d9bfffd", "p1-familiar-sentence-code", "5ec7ec88"]:
                 exec(self.cells[name], state)
         tokens = state["TOKENS"]
         with patch.object(scaling, "display") as output:

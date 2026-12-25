@@ -31,8 +31,11 @@ Lets each position pull useful information from the others, explains why finding
 and delivering it use different views, then adds word order. Position is built up one failure at a time:
 counting words drowns them in big numbers, fails on unseen lengths and cannot see distance (Section 2.1);
 waves stay between -1 and +1 (2.2); clock hands that turn at different speeds give every position its own signature (2.3);
-and a dot product of two such rows keeps only the gap between the positions (2.4). That gap is what RoPE then
-keeps where a query meets a key (Sections 3 to 5).
+and a dot product of two such word vectors keeps only the gap between the positions (2.4). A few pictures (a point on a wheel,
+clock hands, which positions share a value on each hand) carry that story, and the sections after 2.5 show why adding position
+before the query and key projections can blur the gap. That gap is what RoPE then keeps where a query meets a key
+(Sections 3 to 5). Along the way the notebook answers two basic questions: why a word scores itself, and why the value gets its
+own conversion. Its animations come with play, pause and step controls.
 It closes the attention story by measuring the limitation of one shared set of mixing
 weights and running the same lookup in parallel: multi-head attention.
 Section 7 follows three steps: eight feature comparisons become one score per token pair;
@@ -63,17 +66,19 @@ or in this stage folder; there is no need to change the working directory.
 
 The parts every Transformer shares, and the three ways to wire them. It opens with a typical Transformer code layout
 (attention, feed-forward network, residual and normalization, layers, initialization, wiring) and follows that layout one
-piece at a time. Section 1 completes Part 1's attention with a labelled-row check that shows where each word's numbers
+piece at a time. A short glossary names the basic object once (a *word vector*: one list of numbers per word). Section 1 completes Part 1's attention with a labelled-slot check that shows where each word's numbers
 go when words and heads swap axes, and a drawn figure shows why that swap comes before `Q @ K.transpose(-2, -1)`, then
 follows V blending back into joined slices; 1.1 explains how RoPE turns pairs of query and key numbers with place. The
 pipeline image uses two sentences of width 8; the code uses one of width 16, and a shape table connects them. Illustrated
 head roles and feature meanings are examples, not learned findings. Section 2 adds the shared per-word FFN, Section 3
-the residual paths, normalization and dropout, and Section 4 rewrites the same pieces the way real code writes them (one
+the residual paths, normalization and dropout (with a picture of the running vector each word carries, and where dropout sits in a real layer), and Section 4 rewrites the same pieces the way real code writes them (one
 attention class for both self- and cross-attention, `FeedForward`, `EncoderLayer`, `DecoderLayer`). Section 5 explains
 two starting-weight problems in plain English: twin units that never differ, and signals that whisper or shout as layers
 add up a crowd of inputs. Diagrams carry the intuition; the only code is a short `__init__` example showing where
-Xavier-style initialization is called. Section 6 shows who may look at whom in each wiring, and 6.1 maps the three jobs
-to the notebooks that build them. Nothing family-specific is trained here: the headline classifier and the masked-word
+Xavier-style initialization is called; fan-in and fan-out, the range of starting numbers and a checklist that fills in as the
+section proceeds keep it organised. Section 6 shows who may look at whom in each wiring, the padding mask every wiring
+needs, what an encoder hands over and what a decoder produces, and what each wiring is graded on (the same loss mechanics,
+different positions and answers). Nothing family-specific is trained here: the headline classifier and the masked-word
 preview live in Part 3, the next-word loss in Part 4, and cross-attention and the Wikipedia writer in Part 5.
 
 The notebook's code cells hold only learning code: no plotting. Its charts (attention heads,
@@ -87,7 +92,7 @@ Section 1.1 is drawn the same way by [make_rope_figures.py](scripts/make_rope_fi
 
 ### Part 3 — Encoder-only models: learn by filling blanks first
 
-The reader. Section 1 follows a news headline through column-wise averaging, raw category scores, softmax
+The reader. The chapter opens with why an encoder is not trained on labels alone, then Section 1 follows a news headline through column-wise averaging, raw category scores, softmax
 probabilities, cross-entropy, and feedback to the encoder; it uses original headlines and measured untrained outputs,
 not a classification benchmark, with a MAI diagram. That classifier learned from a known label for every lesson, which is
 not how real encoder-only models start, and 1.5 previews the real way: hide words behind `[MASK]` and grade only the hidden
@@ -115,7 +120,7 @@ The padding check distinguishes causal visibility, padded-key visibility, and ig
 
 ### Part 5 — Does the writer use its source?
 
-Section 1 shows cross-attention in the open: a writer's rows ask a reader's separate note rows, giving a writer-by-source
+Section 1 shows cross-attention in the open: a writer's word vectors ask a reader's separate note vectors, giving a writer-by-source
 weight table. Section 2 builds text windows and batches by hand; Section 3 uses the T5 tokenizer and
 `DataCollatorForSeq2Seq`, then trains a small encoder-decoder from scratch on about 960 short opening paragraphs of
 Wikipedia place articles. It holds back whole articles, uses 348 weight updates (about 80 seconds on a four-thread CPU),
