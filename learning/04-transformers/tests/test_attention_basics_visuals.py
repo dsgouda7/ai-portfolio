@@ -32,7 +32,6 @@ class FixA1FigureTests(unittest.TestCase):
     def test_every_figure_helper_draws(self):
         scores = [torch.randn(4), torch.randn(4)]
         cases = [
-            (figures.show_first_attempt, TOKENS, 1, WEIGHTS, torch.rand(4), torch.rand(4)),
             (figures.show_question_label_message, TOKENS, 2, 1, WEIGHTS, WEIGHTS, 0.9, torch.rand(3)),
             (figures.show_shuffle_equals_reorder, TOKENS, torch.rand(3, 4), [2, 1, 0], attend),
             (figures.show_width_spread, [2, 8], scores, scores, scores, [0.3, 0.5], [0.3, 0.3]),

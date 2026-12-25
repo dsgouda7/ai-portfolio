@@ -45,57 +45,6 @@ def _box(axis: Axes, x: float, y: float, width: float, height: float, face: str,
                                   facecolor=face, edgecolor=edge, linewidth=lw))
 
 
-def show_first_attempt(tokens: Sequence[str], query_index: int, weights: Tensor,
-                       old_row: Tensor, new_row: Tensor) -> None:
-    """Draw the first attempt for one word: who it listens to, and how its word vector changes."""
-    weights, old_row, new_row = map(_numbers, (weights, old_row, new_row))
-    fig, (left, middle, right) = plt.subplots(1, 3, figsize=(19, 5.6),
-                                               gridspec_kw={"width_ratios": [1.25, 1, 1.05]})
-    count = len(tokens)
-    ys = np.linspace(0.9, 0.1, count)
-    left.set_xlim(0, 1)
-    left.set_ylim(0, 1)
-    left.axis("off")
-    left.set_title(f"1. {tokens[query_index]} listens to every word", fontsize=16)
-    left.scatter([0.1], [0.5], s=3200, color=AMBER, edgecolor="#92400e", zorder=3)
-    left.text(0.1, 0.5, tokens[query_index], ha="center", va="center", fontsize=17, zorder=4)
-    for y, token, weight in zip(ys, tokens, weights):
-        left.annotate("", xy=(0.66, y), xytext=(0.2, 0.5),
-                      arrowprops={"arrowstyle": "-|>", "lw": 1 + 22 * weight, "color": BLUE, "alpha": 0.55})
-        _box(left, 0.68, y - 0.045, 0.16, 0.09, "#e5e7eb")
-        left.text(0.76, y, token, ha="center", va="center", fontsize=15)
-        left.text(0.9, y, f"{weight:.2f}", ha="left", va="center", fontsize=15, color=AMBER)
-    left.text(0.9, 0.99, "weight", ha="left", va="center", fontsize=13, color=AMBER)
-
-    features = np.arange(len(old_row))
-    middle.bar(features - 0.2, old_row, 0.4, color=GREY, label=f"{tokens[query_index]} before")
-    middle.bar(features + 0.2, new_row, 0.4, color=GREEN, label=f"{tokens[query_index]} after")
-    middle.set_xticks(features, [f"slider {i}" for i in features], fontsize=13)
-    middle.set_title("2. its new word vector is a weighted blend", fontsize=16)
-    middle.set_ylabel("number in the word vector", fontsize=14)
-    middle.legend(fontsize=13)
-    middle.tick_params(axis="y", labelsize=13)
-
-    right.axis("off")
-    right.set_title("3. what 'first attempt' means", fontsize=16)
-    lines = [
-        ("Plain attention, as simply as possible:", "#111827", True),
-        ("- every word reads every word, itself included", GREEN, False),
-        ("- each word's ONE vector is used three ways:", RED, False),
-        ("   to ask, to be matched, to be mixed in", RED, False),
-        ("- nothing says who stands where", RED, False),
-        ("", "#111827", False),
-        ("Section 1.1 gives asking, matching and", "#111827", False),
-        ("mixing-in their own views. Section 2 adds", "#111827", False),
-        ("position.", "#111827", False),
-    ]
-    for index, (text, color, bold) in enumerate(lines):
-        right.text(0.0, 0.93 - index * 0.1, text, fontsize=15, color=color,
-                   fontweight="bold" if bold else "normal", va="center")
-    plt.tight_layout()
-    plt.show()
-
-
 def show_question_label_message(tokens: Sequence[str], asker: int, target: int,
                                 whole_row_weights: Tensor, question_label_weights: Tensor,
                                 question: float, labels: Tensor) -> None:

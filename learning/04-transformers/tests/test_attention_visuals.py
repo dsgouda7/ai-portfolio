@@ -78,34 +78,14 @@ class NotebookSetupTests(unittest.TestCase):
                     result = self.run_setup(directory, notebook_path)
                     self.assertEqual(result.returncode, 0, result.stderr)
 
-    def test_setup_explains_when_helper_directory_cannot_be_found(self):
-        with tempfile.TemporaryDirectory() as external:
-            result = self.run_setup(external)
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("FileNotFoundError", result.stderr)
-        self.assertIn("Start this notebook from the repository root", result.stderr)
+    def test_setup_cell_is_two_lines_of_code(self):
+        code_lines = [line for line in self.setup_source.splitlines() if line.strip() and not line.strip().startswith("#")]
+        self.assertEqual(len(code_lines), 2, self.setup_source)
 
-    def test_rerunning_setup_picks_up_helpers_added_after_first_import(self):
-        with tempfile.TemporaryDirectory() as chapter:
-            helper = Path(chapter) / "lib" / "attention_visuals.py"
-            helper.parent.mkdir()
-            (helper.parent / "__init__.py").write_text("", encoding="utf-8")
-            helper.write_text("def configure_plots():\n    pass\n", encoding="utf-8")
-            (helper.parent / "attention_slices.py").write_text("", encoding="utf-8")
-            (helper.parent / "score_scaling.py").write_text("", encoding="utf-8")
-            (helper.parent / "score_walkthrough.py").write_text("", encoding="utf-8")
-            notebook = str(Path(chapter) / "lesson.ipynb")
-            # Same kernel session: run setup, add a helper on disk, run setup again.
-            source = (
-                f"__vsc_ipynb_file__ = {notebook!r}\n"
-                + self.setup_source
-                + "\nassert not hasattr(visuals, 'added_later')\n"
-                + f"open({str(helper)!r}, 'a').write('\\ndef added_later():\\n    return 1\\n')\n"
-                + self.setup_source
-                + "\nassert visuals.added_later() == 1\n"
-            )
-            result = subprocess.run([sys.executable, "-E", "-c", source], cwd=chapter,
-                                    capture_output=True, text=True, timeout=60)
+    def test_start_gives_the_same_numbers_on_every_run(self):
+        source = self.setup_source + "\nimport torch\nfirst = torch.rand(3)\nstart()\nsecond = torch.rand(3)\nstart()\nassert torch.equal(first, second)\n"
+        result = subprocess.run([sys.executable, "-E", "-c", "from pathlib import Path\n" + source], cwd=self.chapter_dir,
+                                capture_output=True, text=True, timeout=60)
         self.assertEqual(result.returncode, 0, result.stderr)
 
 
@@ -586,7 +566,7 @@ class ScoreScalingTests(unittest.TestCase):
     def test_stretched_cat_scores_match_the_numbers_quoted_in_the_lesson(self):
         state = {"torch": torch, "math": math, "np": np}
         with redirect_stdout(io.StringIO()):
-            for name in ["9d9bfffd", "p1-familiar-sentence-code", "5ec7ec88"]:
+            for name in ["a581dd57", "5ec7ec88"]:
                 exec(self.cells[name], state)
         tokens = state["TOKENS"]
         with patch.object(scaling, "display") as output:
