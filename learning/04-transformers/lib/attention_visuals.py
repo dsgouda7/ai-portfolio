@@ -316,21 +316,3 @@ def plot_qkv_projections(
         axis.set_title(title)
     plt.tight_layout()
     plt.show()
-
-
-def plot_rope_attention(tokens: Sequence[str], raw_weights: Tensor, rope_weights: Tensor) -> None:
-    """Draw attention weights without RoPE next to the weights with RoPE."""
-    raw_values, rope_values = _array(raw_weights), _array(rope_weights)
-    maximum = max(raw_values.max(), rope_values.max()).item()
-    fig, axes = plt.subplots(1, 2, figsize=(11, 4.2))
-    for axis, matrix, title in zip(
-        axes, [raw_values, rope_values],
-        ["Same projections, no RoPE", "Same projections, RoPE on Q and K"],
-    ):
-        sns.heatmap(matrix, ax=axis, cmap="mako", vmin=0, vmax=maximum,
-                    xticklabels=tokens, yticklabels=tokens)
-        axis.set_title(title)
-        axis.set_xlabel("Key")
-        axis.set_ylabel("Query")
-    plt.tight_layout()
-    plt.show()

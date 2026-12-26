@@ -44,7 +44,6 @@ class Part1FigureTests(unittest.TestCase):
             (visuals.plot_turned_key_storyboard, "cat", POSITIONS, KEY, TURNED_KEYS, SPEEDS),
             (visuals.animate_turned_key, "cat", KEY, TURNED_KEYS, SPEEDS),
             (visuals.plot_qkv_projections, TOKENS, *[torch.randn(3, 4) for _ in range(4)]),
-            (visuals.plot_rope_attention, TOKENS, WEIGHTS, WEIGHTS),
         ]
         for case in cases:
             with self.subTest(figure=case[0].__name__):

@@ -34,7 +34,7 @@ waves stay between -1 and +1 (2.2); clock hands that turn at different speeds gi
 and a dot product of two such word vectors keeps only the gap between the positions (2.4). A few pictures (a point on a wheel,
 clock hands, which positions share a value on each hand) carry that story, and the sections after 2.5 show why adding position
 before the query and key projections can blur the gap. That gap is what RoPE then keeps where a query meets a key
-(Sections 3 to 5). Along the way the notebook answers two basic questions: why a word scores itself, and why the value gets its
+(Section 3; the full layer is built in Parts 2 and 6). Along the way the notebook answers two basic questions: why a word scores itself, and why the value gets its
 own conversion. Its animations come with play, pause and step controls.
 It closes the attention story by measuring the limitation of one shared set of mixing
 weights and running the same lookup in parallel: multi-head attention.

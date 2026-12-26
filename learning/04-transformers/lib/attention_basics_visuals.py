@@ -143,44 +143,6 @@ def show_shuffle_equals_reorder(words: Sequence[str], rows: Tensor, order: Seque
     plt.show()
 
 
-def show_width_spread(widths: Sequence[int], scores: Sequence[Tensor], raw_weights: Sequence[Tensor],
-                      scaled_weights: Sequence[Tensor], average_top_raw: Sequence[float],
-                      average_top_scaled: Sequence[float]) -> None:
-    """Draw 12 key scores per vector width, and their softmax weights without and with the square-root fix."""
-    count = len(widths)
-    fig, axes = plt.subplots(3, count, figsize=(4.4 * count, 11.5))
-    limit = max(float(np.abs(_numbers(s)).max()) for s in scores) * 1.15
-    for column, width in enumerate(widths):
-        score, raw, scaled = map(_numbers, (scores[column], raw_weights[column], scaled_weights[column]))
-        dots = axes[0, column]
-        dots.scatter(np.zeros(len(score)) + np.linspace(-0.12, 0.12, len(score)), score, s=90, color=BLUE)
-        dots.axhline(0, color=GREY, lw=1)
-        dots.set_ylim(-limit, limit)
-        dots.set_xlim(-0.6, 0.6)
-        dots.set_xticks([])
-        dots.set_title(f"width {width}\nscore spread {score.max() - score.min():.1f}", fontsize=16)
-        for axis, weights, color, label in [(axes[1, column], raw, RED, "no scaling"),
-                                            (axes[2, column], scaled, GREEN, "divide by sqrt(width)")]:
-            colors = [color if index == int(weights.argmax()) else GREY for index in range(len(weights))]
-            axis.bar(range(len(weights)), weights, color=colors)
-            axis.set_ylim(0, 1.05)
-            axis.set_xticks([])
-            axis.text(0.5, 0.93, f"top weight {weights.max():.2f}", transform=axis.transAxes,
-                      ha="center", va="top", fontsize=15, fontweight="bold", color=color)
-            axis.tick_params(axis="y", labelsize=12)
-            if column == 0:
-                axis.set_ylabel(f"weights: {label}", fontsize=14)
-        dots.tick_params(axis="y", labelsize=12)
-        if column == 0:
-            dots.set_ylabel("raw score of each of 12 keys", fontsize=14)
-    summary = "   |   ".join(f"width {w}: {r:.2f} -> {s:.2f}" for w, r, s in
-                             zip(widths, average_top_raw, average_top_scaled))
-    fig.suptitle("Same random numbers, using more and more of each vector. "
-                 f"Average top weight over many draws, no scaling -> scaled:\n{summary}", fontsize=15)
-    plt.tight_layout(rect=(0, 0, 1, 0.94))
-    plt.show()
-
-
 def show_self_share(tokens: Sequence[str], weights: Tensor) -> None:
     """Draw, for each word, how much of its new word vector comes from itself and how much from the others."""
     own = _numbers(weights.diagonal())
