@@ -39,6 +39,7 @@ class FixA2FigureTests(unittest.TestCase):
             (figures.plot_pattern_by_width, TOKENS, {4: PATTERN, 8: torch.cat([PATTERN, PATTERN], dim=1)}),
             (figures.plot_where_position_goes,),
             (figures.plot_same_gap_scores, SCORES, SCORES, 3),
+            (figures.plot_same_gap_arrows, [(torch.rand(2), torch.rand(2))] * 3, [(torch.rand(2), torch.rand(2))] * 3, [0, 4, 7], 2),
             (figures.plot_shared_hand_values, [4, 10], 20, 1),
             (figures.plot_real_size_hands, periods, 4098, 3, [math.cos(p / 10) for p in range(60)], [1, 10, 50]),
         ]

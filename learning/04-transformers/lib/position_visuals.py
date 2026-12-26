@@ -259,6 +259,30 @@ def plot_same_gap_scores(additive_scores, rope_scores, gap: int) -> None:
     plt.show()
 
 
+def plot_same_gap_arrows(add_first, turn_after, firsts: Sequence[int], gap: int) -> None:
+    """One query arrow and one key arrow per place: the same gap slid along the sentence, scored two ways."""
+    rows = [("A. add position first,\nthen convert", add_first), ("B. convert first,\nthen turn by position", turn_after)]
+    reach = 1.2 * max(np.linalg.norm(_array(arrow)) for _, pairs in rows for pair in pairs for arrow in pair)
+    fig, axes = plt.subplots(2, len(firsts), figsize=(4.4 * len(firsts), 8.8))
+    for row, (label, pairs) in enumerate(rows):
+        for column, (first, (query, key)) in enumerate(zip(firsts, pairs)):
+            axis = axes[row, column]
+            query, key = _array(query), _array(key)
+            axis.axhline(0, color="#cbd5e1", lw=1)
+            axis.axvline(0, color="#cbd5e1", lw=1)
+            for arrow, color, name in [(query, SINE_COLOR, "query"), (key, COSINE_COLOR, "key")]:
+                axis.annotate("", xy=arrow, xytext=(0, 0), arrowprops={"arrowstyle": "-|>", "color": color, "lw": 3.2})
+                axis.text(*(arrow * 1.12), name, color=color, fontsize=13, fontweight="bold", ha="center", va="center")
+            axis.set(xlim=(-reach, reach), ylim=(-reach, reach), aspect="equal", xticks=[], yticks=[])
+            angle = math.degrees(math.acos(np.clip(query @ key / (np.linalg.norm(query) * np.linalg.norm(key)), -1, 1)))
+            axis.set_title(f"seats {first} and {first + gap}\nangle between them {angle:.0f}°, score {query @ key:+.2f}", fontsize=14)
+            if column == 0:
+                axis.set_ylabel(label, fontsize=14)
+    fig.suptitle(f"The same gap of {gap} seats, at three places in the sentence", fontsize=16)
+    plt.tight_layout()
+    plt.show()
+
+
 def plot_shared_hand_values(periods: Sequence[int], num_positions: int, focus: int) -> None:
     """Rows of colour strips, one per hand: positions with the same colour sit at the same place on that hand."""
     hands = len(periods)

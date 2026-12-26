@@ -55,8 +55,8 @@ def show_question_label_message(tokens: Sequence[str], asker: int, target: int,
     grid = fig.add_gridspec(2, 2, height_ratios=[1.6, 1])
     top = 0.34
     for column, (values, title, color) in enumerate([
-        (first, "Whole vector against whole vector\n(the first attempt)", BLUE),
-        (second, "One question against each label\n(what 1.1 builds)", GREEN),
+        (first, "Whole vector against whole vector\n(the plain version)", BLUE),
+        (second, "One query against each key\n(what 1.1 builds)", GREEN),
     ]):
         axis = fig.add_subplot(grid[0, column])
         colors = [AMBER if index == target else color for index in range(len(tokens))]
@@ -76,10 +76,10 @@ def show_question_label_message(tokens: Sequence[str], asker: int, target: int,
     cards.set_ylim(0, 1)
     cards.axis("off")
     texts = [
-        ("QUESTION", f"what {tokens[asker]} is asking:\n'is there something alive?'\n(the number {question:.2f})", SOFT_AMBER),
-        ("LABEL", f"what each word shows about itself:\n'how alive am I?'\n({tokens[target]} {labels[target]:.2f}, "
-                  f"{tokens[-1]} {labels[-1]:.2f}, {tokens[0]} {labels[0]:.2f})", SOFT_BLUE),
-        ("MESSAGE", f"what a word hands over once it is\nchosen: its useful content, which\nneed not look like its label", SOFT_GREEN),
+        ("QUERY (Q)", f"what {tokens[asker]} is asking:\n'is there something alive?'\n(points along alive: {question:.2f})", SOFT_AMBER),
+        ("KEY (K)", f"the tag each word wears:\n'how alive am I?'\n({tokens[target]} {labels[target]:.2f}, "
+                    f"{tokens[-1]} {labels[-1]:.2f}, {tokens[0]} {labels[0]:.2f})", SOFT_BLUE),
+        ("VALUE (V)", f"what a word hands over once it is\nchosen: its useful content, which\nneed not look like its key", SOFT_GREEN),
     ]
     for index, (name, body, face) in enumerate(texts):
         _box(cards, index + 0.05, 0.05, 0.9, 0.9, face)
